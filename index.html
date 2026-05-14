@@ -72,7 +72,10 @@
       <span id="status" class="small"></span>
     </div>
 
-    <h2 style="margin-top:16px; font-size:18px;">アライメント概要</h2>
+    <h2 style="margin-top:16px; font-size:18px;">PCR産物概要</h2>
+    <div id="pcrOverview"></div>
+
+    <h2 style="margin-top:16px; font-size:18px;">ヒット概要</h2>
     <div class="small note">NCBI BLAST 風の概要図。各参照エントリを横棒で示し、ヒット位置を色付きバーで表示します（色: クエリID、端の三角: ストランド。+ は右端に右向き、- は左端に左向き）。</div>
     <div id="overview"></div>
 
@@ -84,6 +87,9 @@
     <script>
 
       const $ = (id) => document.getElementById(id);
+      let lastRecords = [];
+      let lastRows = [];
+      let lastQueries = [];
 
       function readFileInto(elFile, elText) {
         elFile.addEventListener('change', async () => {
@@ -103,7 +109,6 @@
 GYYGGTAAAWCTCGTGCCAGC
 >MiFishM-R
 CATAGKRGGGTRTCTAATCCYMGTTTG
-
 >Mt16S-F
 CGCCTGTTTATCAAAAACAT
 >Mt16S-R
@@ -112,11 +117,36 @@ CCGGTCTGAACTCAGATCACGT
 GGACGATAAGACCCTATAAA
 >MiDeca-R
 ACGCTGTTATCCCTAAAGT
+>Ceph16S-M_F
+GRCTRGAATGAAWGGTTTGACG
+>Ceph16S-M_R
+CGCTGTTAYCCCTATGGTARCT
+>V16S-U_F
+ACGAGAAGACCCYRYGRARCTT
+>V16S-U_R
+TCTHRRANAGGATTGCGCTGTTA
+>LCO_F
+GGTCAACAAATCATAAAGATATTGG
+>HCO_R
+TAAACTTCAGGGTGACCAAAAAATCA
 `;
         $("queryText").value = sample;
         if ($("queryFile")) $("queryFile").value = '';
       });
-      $("fastaExampleBtn").addEventListener('click', () => {
+      $("fastaExampleBtn").addEventListener('click', async () => {
+        const fastaUrl = 'https://www.ebi.ac.uk/ena/browser/api/fasta/EU124683.1?download=true';
+        setStatus('Loading genome example...');
+        try {
+          const response = await fetch(fastaUrl);
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          $("fastaText").value = await response.text();
+          if ($("fastaFile")) $("fastaFile").value = '';
+          setStatus('');
+          return;
+        } catch (err) {
+          console.warn('Failed to fetch genome example; using bundled fallback.', err);
+          setStatus('Genome example fetch failed; using fallback');
+        }
         const sample = `>Plecoglossus_altivelis
 GCTAGCGTAGCTTAATCAAAGCAAAACACTGAAGATGTTTAGATGGGCGTTGAAAAACCCCGCAAGCACAAAGGCTTGGTCCTGACTTTACTTTCAGCTCAAACCAAATTTATACATGCAAGTCTCCGCACCCCCGTGAGGATGCCCTTTACCCCCTGCCCGGGGGCAAGGAGCTGGTATCAGGCACGCCCACCGCAGCCCAAGACGCCTTGTTTAGCCACACCCCCAAGGGTATTCAGCAGTGATAGACATTAAGCAATAAGCGAAAGCTTGACTAGGTTACGGTTTTTAGGGCCGGTTAATCTCGTGCCAGCCACCGCGGTTATACGAGTGGCCCAAGTTGAAAGTTACCGGCGTAAAGAGTGGTTAGGGAAACAAAAAACTAAAGCCGAACACCCTCCAGGCCGTTATACGCTTCTGAGGGCACGAAGCTCCACTACGAAAGTGGCTTTAACACACCTGAACCCACGACAACTAAGATACAAACTGGGATTAGATACCCCACTATGCTTAGCCGTAAACTTTGATATTAACTCACCCCTAATATCCGCCAGGGGACTACAAGCGTTAGCTTAAAACCCAAAGGACTTGGCGGTGCCTCATACCCACCTAGAGGAGCCTGTTCTTGAATCGATAATCCCCGTTCAACCTCACCACCCCTTGCTCGACCCGCCTATATACCGCCGTCGTCAGCTCACCCTGTGAAGGACTTAAAGTGAGCAAAATGGGCAAAGCCCAAAACGTCAGGTCAAGGTGCAGCGTATGGGGTGGGAAGAAATGGGCTACATTACCTAACTCAGGTCATTACGGAGGGAGCTGTGAAACCAGTTCTTGAAGGTGGATTTAGCAGTAAGGGGAAAATAGAGAGTTCCTCTGAAGCCGGCTCTGAGGCGCGCACATACCGCCCGTCACTCTCTCCAGGTTCACTTTCTTTGGTTCTTAACAAGATTTCCGAACAAAGGGGAGGCAAGTCGTAACATGGTAAGTGTACCGGAAGGTGCACTTGGGACAACCGGGGCGTAGCTAAATAGCACAGCATCTCCCTTACTCTGAGAAGACACCCGTGCAAATCGGGTCGCCCTGAGCTAACTAGCTAGCCAAACACCTGGACTAATTTTACATTATAAATATTCCCTCACAACCTGACAACTTGTGAACAAATCATTTTTCCACCTGAGTAC
 `;
@@ -126,7 +156,12 @@ GCTAGCGTAGCTTAATCAAAGCAAAACACTGAAGATGTTTAGATGGGCGTTGAAAAACCCCGCAAGCACAAAGGCTTGGT
 
       $("clearBtn").addEventListener('click', () => {
         $("output").textContent = '';
+        $("pcrOverview").innerHTML = '';
+        $("overview").innerHTML = '';
         $("status").textContent = '';
+        lastRecords = [];
+        lastRows = [];
+        lastQueries = [];
       });
 
       $("runBtn").addEventListener('click', async () => {
@@ -165,8 +200,11 @@ GCTAGCGTAGCTTAATCAAAGCAAAACACTGAAGATGTTTAGATGGGCGTTGAAAAACCCCGCAAGCACAAAGGCTTGGT
         $("output").textContent = '';
         try {
           const result = await runTmblast(records, queries, k, minTm, minId, maxExp, opts, setStatus);
+          lastRecords = records;
+          lastRows = result.rows;
+          lastQueries = queries;
           $("output").textContent = result.lines.join('\n');
-          drawOverview(records, result.rows);
+          renderOverview();
           const sec = ((performance.now() - started) / 1000).toFixed(2);
           const mode = result.fallback ? 'main thread' : `${result.workerCount} worker(s), ${result.jobCount} expanded sequence(s)`;
           setStatus(`Done in ${sec}s (${mode})`);
@@ -187,6 +225,16 @@ GCTAGCGTAGCTTAATCAAAGCAAAACACTGAAGATGTTTAGATGGGCGTTGAAAAACCCCGCAAGCACAAAGGCTTGGT
       function setRunState(running, message) {
         $("runBtn").disabled = running;
         if (message !== undefined) setStatus(message);
+      }
+
+      function renderOverview() {
+        if (!lastRecords.length) {
+          $("pcrOverview").innerHTML = '';
+          $("overview").innerHTML = '';
+          return;
+        }
+        drawPcrOverview(lastRecords, buildPcrProducts(lastRows, lastQueries));
+        drawOverview(lastRecords, lastRows);
       }
 
       function getHardwareThreadLimit() {
@@ -388,6 +436,360 @@ GCTAGCGTAGCTTAATCAAAGCAAAACACTGAAGATGTTTAGATGGGCGTTGAAAAACCCCGCAAGCACAAAGGCTTGGT
             });
           }
         });
+      }
+
+      function primerPairInfo(qid) {
+        const id = String(qid || '').trim();
+        if (!id) return null;
+        const role = id.slice(-1).toUpperCase();
+        if (role !== 'F' && role !== 'R') return null;
+        const key = id.slice(0, -1);
+        const label = key.replace(/[-_\s]+$/, '') || key;
+        return { key, label, role };
+      }
+
+      function bestHitForEachPrimer(rows) {
+        const best = new Map();
+        for (const row of rows) {
+          const current = best.get(row.qid);
+          if (
+            !current ||
+            row.tm > current.tm ||
+            (row.tm === current.tm && row.ident > current.ident)
+          ) {
+            best.set(row.qid, row);
+          }
+        }
+        return best;
+      }
+
+      function buildPcrProducts(rows, queries) {
+        const pairs = new Map();
+        for (const [qid] of queries) {
+          const info = primerPairInfo(qid);
+          if (!info) continue;
+          if (!pairs.has(info.key)) {
+            pairs.set(info.key, { key: info.key, label: info.label, F: null, R: null });
+          }
+          pairs.get(info.key)[info.role] = qid;
+        }
+
+        const bestByQid = bestHitForEachPrimer(rows);
+        const products = [];
+        for (const pair of pairs.values()) {
+          if (!pair.F || !pair.R) continue;
+          const fHit = bestByQid.get(pair.F);
+          const rHit = bestByQid.get(pair.R);
+          if (!fHit || !rHit || fHit.name !== rHit.name) continue;
+
+          const leftHit = fHit.start <= rHit.start ? fHit : rHit;
+          const rightHit = leftHit === fHit ? rHit : fHit;
+          if (leftHit.strand !== '+' || rightHit.strand !== '-') continue;
+
+          const start = Math.min(fHit.start, rHit.start);
+          const end = Math.max(fHit.end, rHit.end);
+          products.push({
+            pairId: pair.label,
+            pairKey: pair.key,
+            name: fHit.name,
+            start,
+            end,
+            length: end - start + 1,
+            fHit,
+            rHit,
+            leftHit,
+            rightHit,
+            minTm: Math.min(fHit.tm, rHit.tm),
+          });
+        }
+
+        return products.sort((a, b) => {
+          if (a.name !== b.name) return a.name.localeCompare(b.name);
+          if (a.start !== b.start) return a.start - b.start;
+          if (a.end !== b.end) return a.end - b.end;
+          return a.pairId.localeCompare(b.pairId);
+        });
+      }
+
+      function drawPcrOverview(records, products) {
+        const container = $("pcrOverview");
+        container.innerHTML = '';
+        if (!products.length) {
+          const empty = document.createElement('div');
+          empty.className = 'small note';
+          empty.textContent = '内向きに向かい合うPCR産物はありません';
+          container.appendChild(empty);
+          return;
+        }
+
+        const width = Math.max(900, Math.min(window.innerWidth - 80, 1400));
+        const labelW = 260;
+        const baseTrackH = 14;
+        const laneH = 18;
+        const laneGap = 4;
+        const rowGap = 12;
+        const pad = 10;
+        const chartX = labelW;
+        const chartW = width - pad - 20 - chartX;
+        const pairIds = Array.from(new Set(products.map(p => p.pairId)));
+        const colorForPair = (pairId) => {
+          const i = pairIds.indexOf(pairId);
+          const hue = (i * 83 + 150) % 360;
+          return `hsl(${hue},65%,38%)`;
+        };
+
+        const productRecords = records.filter(([name]) => products.some(p => p.name === name));
+        const recInfo = productRecords.map(([name, seq]) => {
+          const recProducts = products.filter(p => p.name === name)
+                                      .sort((a,b)=> a.start - b.start || a.end - b.end);
+          const lanes = [];
+          for (const p of recProducts) {
+            let lane = 0;
+            while (lane < lanes.length && p.start <= lanes[lane]) lane++;
+            if (lane === lanes.length) lanes.push(0);
+            lanes[lane] = p.end;
+            p._lane = lane;
+          }
+          const laneCount = Math.max(1, lanes.length);
+          const trackH = baseTrackH + 8 + laneCount * (laneH + laneGap);
+          return { name, len: seq.length, laneCount, trackH };
+        });
+        const totalHeight = recInfo.reduce((acc, r) => acc + r.trackH + rowGap, pad + 44) + pad;
+
+        const svgNS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(svgNS, 'svg');
+        svg.setAttribute('width', String(width));
+        svg.setAttribute('height', String(totalHeight));
+
+        let lx = labelW, ly = 6;
+        for (const pairId of pairIds) {
+          const g = document.createElementNS(svgNS, 'g');
+          const rect = document.createElementNS(svgNS, 'rect');
+          rect.setAttribute('x', String(lx));
+          rect.setAttribute('y', String(ly));
+          rect.setAttribute('width', '14');
+          rect.setAttribute('height', '10');
+          rect.setAttribute('fill', colorForPair(pairId));
+          const text = document.createElementNS(svgNS, 'text');
+          text.setAttribute('x', String(lx + 18));
+          text.setAttribute('y', String(ly + 9));
+          text.setAttribute('font-size', '12');
+          text.textContent = pairId;
+          g.appendChild(rect);
+          g.appendChild(text);
+          svg.appendChild(g);
+          lx += 18 + (pairId.length * 7) + 18;
+        }
+
+        const gChart = document.createElementNS(svgNS, 'g');
+        gChart.setAttribute('transform', `translate(${chartX},0)`);
+        const gScene = document.createElementNS(svgNS, 'g');
+        const gAxis = document.createElementNS(svgNS, 'g');
+        gChart.appendChild(gScene);
+        gChart.appendChild(gAxis);
+        svg.appendChild(gChart);
+
+        let yCursor = pad + 28;
+        const recAxes = [];
+        productRecords.forEach(([name, seq], idx) => {
+          const info = recInfo[idx];
+          const y = yCursor;
+          yCursor += info.trackH + rowGap;
+
+          const label = document.createElementNS(svgNS, 'text');
+          label.setAttribute('x', '4');
+          label.setAttribute('y', String(y + info.trackH - 2));
+          label.setAttribute('font-size', '12');
+          label.textContent = `${name}  (len=${seq.length})`;
+          svg.appendChild(label);
+
+          const L = seq.length;
+          const scale = (pos1based) => ((pos1based - 1) / Math.max(1, L)) * chartW;
+          const basePix = chartW / Math.max(1, L);
+          const base = document.createElementNS(svgNS, 'rect');
+          base.setAttribute('x', '0');
+          base.setAttribute('y', String(y));
+          base.setAttribute('width', String(chartW));
+          base.setAttribute('height', String(baseTrackH));
+          base.setAttribute('fill', '#eee');
+          base.setAttribute('stroke', '#bbb');
+          gScene.appendChild(base);
+          recAxes.push({ y, L });
+
+          const recProducts = products.filter(p => p.name === name);
+          for (const p of recProducts) {
+            const color = colorForPair(p.pairId);
+            const lane = p._lane || 0;
+            const yProd = y + baseTrackH + 6 + lane * (laneH + laneGap);
+            const x = scale(p.start);
+            const w = Math.max(1, scale(p.end + 1) - scale(p.start));
+
+            const productBar = document.createElementNS(svgNS, 'rect');
+            productBar.setAttribute('x', String(x));
+            productBar.setAttribute('y', String(yProd + 7));
+            productBar.setAttribute('width', String(w));
+            productBar.setAttribute('height', '4');
+            productBar.setAttribute('fill', color);
+            productBar.setAttribute('opacity', '0.28');
+            productBar.setAttribute('stroke', color);
+            productBar.style.cursor = 'pointer';
+            productBar.addEventListener('mouseenter', (ev) => showPcrTooltip(p, ev));
+            productBar.addEventListener('mousemove', (ev) => moveTooltip(ev));
+            productBar.addEventListener('mouseleave', () => hideTooltip());
+            gScene.appendChild(productBar);
+
+            drawPrimerArrow(p.fHit, p, color, yProd, basePix);
+            drawPrimerArrow(p.rHit, p, color, yProd, basePix);
+
+            const text = document.createElementNS(svgNS, 'text');
+            text.setAttribute('x', String(x + Math.max(4, w / 2 - 36)));
+            text.setAttribute('y', String(yProd + 5));
+            text.setAttribute('font-size', '11');
+            text.setAttribute('fill', '#111');
+            text.textContent = `${p.pairId} ${p.length} bp`;
+            gScene.appendChild(text);
+          }
+
+          function drawPrimerArrow(hit, product, color, yHit, basePix) {
+            const xHit = scale(hit.start);
+            const wHit = Math.max(1, scale(hit.end + 1) - scale(hit.start));
+            const tWanted = 5 * basePix;
+            const bar = document.createElementNS(svgNS, 'rect');
+            bar.setAttribute('x', String(xHit));
+            bar.setAttribute('y', String(yHit + 6));
+            bar.setAttribute('width', String(wHit));
+            bar.setAttribute('height', '8');
+            bar.setAttribute('fill', color);
+            bar.setAttribute('opacity', '0.92');
+            bar.style.cursor = 'pointer';
+            bar.addEventListener('mouseenter', (ev) => showPcrTooltip(product, ev));
+            bar.addEventListener('mousemove', (ev) => moveTooltip(ev));
+            bar.addEventListener('mouseleave', () => hideTooltip());
+            gScene.appendChild(bar);
+
+            let triPoints;
+            if (hit.strand === '+') {
+              const t = Math.min(tWanted, chartW - (xHit + wHit));
+              triPoints = `${xHit+wHit},${yHit+6} ${xHit+wHit+Math.max(2,t)},${yHit+10} ${xHit+wHit},${yHit+14}`;
+            } else {
+              const t = Math.min(tWanted, xHit);
+              triPoints = `${xHit},${yHit+6} ${xHit-Math.max(2,t)},${yHit+10} ${xHit},${yHit+14}`;
+            }
+            const tri = document.createElementNS(svgNS, 'polygon');
+            tri.setAttribute('points', triPoints);
+            tri.setAttribute('fill', color);
+            tri.setAttribute('opacity', '0.92');
+            tri.style.cursor = 'pointer';
+            tri.addEventListener('mouseenter', (ev) => showPcrTooltip(product, ev));
+            tri.addEventListener('mousemove', (ev) => moveTooltip(ev));
+            tri.addEventListener('mouseleave', () => hideTooltip());
+            gScene.appendChild(tri);
+          }
+        });
+
+        container.appendChild(svg);
+
+        function niceStep(min, max, maxTicks=6) {
+          const range = Math.max(1, max - min);
+          const rough = range / maxTicks;
+          const pow10 = Math.pow(10, Math.floor(Math.log10(rough)));
+          const cand = [1, 2, 5, 10];
+          let step = cand[cand.length - 1] * pow10;
+          for (const m of cand) { if (rough <= m * pow10) { step = m * pow10; break; } }
+          return Math.max(1, Math.round(step));
+        }
+
+        function renderAxes() {
+          while (gAxis.firstChild) gAxis.removeChild(gAxis.firstChild);
+          for (const { y, L } of recAxes) {
+            const px0 = (0 - zoom.x) / zoom.k;
+            const px1 = (chartW - zoom.x) / zoom.k;
+            let pMin = Math.floor((px0 / chartW) * L) + 1;
+            let pMax = Math.ceil((px1 / chartW) * L);
+            pMin = Math.max(1, Math.min(L, pMin));
+            pMax = Math.max(1, Math.min(L, pMax));
+            if (pMax < pMin) [pMin, pMax] = [pMax, pMin];
+            const step = niceStep(pMin, pMax, 6);
+            const start = Math.ceil(pMin / step) * step;
+            for (let p = start; p <= pMax; p += step) {
+              const pxScene = ((p - 1) / Math.max(1, L)) * chartW;
+              const xTick = zoom.x + zoom.k * pxScene;
+              const line = document.createElementNS(svgNS, 'line');
+              line.setAttribute('x1', String(xTick));
+              line.setAttribute('y1', String(y));
+              line.setAttribute('x2', String(xTick));
+              line.setAttribute('y2', String(y - 4));
+              line.setAttribute('stroke', '#666');
+              line.setAttribute('stroke-width', '1');
+              gAxis.appendChild(line);
+              const txt = document.createElementNS(svgNS, 'text');
+              txt.setAttribute('x', String(xTick + 2));
+              txt.setAttribute('y', String(y - 6));
+              txt.setAttribute('font-size', '10');
+              txt.textContent = String(p);
+              gAxis.appendChild(txt);
+            }
+          }
+        }
+
+        let tooltipEl = document.getElementById('tmblast-tooltip');
+        if (!tooltipEl) {
+          tooltipEl = document.createElement('div');
+          tooltipEl.id = 'tmblast-tooltip';
+          tooltipEl.className = 'tooltip';
+          tooltipEl.style.display = 'none';
+          document.body.appendChild(tooltipEl);
+        }
+        function showPcrTooltip(p, ev) {
+          if (!p) return;
+          tooltipEl.innerHTML = `<div><b>${escapeHtml(p.pairId)}</b> ${p.length} bp</div>
+<div>${escapeHtml(p.name)}: ${p.start}-${p.end}</div>
+<div>F: <b>${escapeHtml(p.fHit.qid)}</b> ${p.fHit.start}-${p.fHit.end} (${p.fHit.strand}), Tm ${p.fHit.tm.toFixed(2)}°C</div>
+<div>R: <b>${escapeHtml(p.rHit.qid)}</b> ${p.rHit.start}-${p.rHit.end} (${p.rHit.strand}), Tm ${p.rHit.tm.toFixed(2)}°C</div>`;
+          tooltipEl.style.display = 'block';
+          moveTooltip(ev);
+        }
+        function moveTooltip(ev) {
+          tooltipEl.style.left = (ev.clientX + 14) + 'px';
+          tooltipEl.style.top = (ev.clientY + 14) + 'px';
+        }
+        function hideTooltip() { tooltipEl.style.display = 'none'; }
+        function escapeHtml(s){ return String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+
+        const zoom = { k: 1, x: 0 };
+        const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+        svg.addEventListener('wheel', (ev) => {
+          ev.preventDefault();
+          const rect = svg.getBoundingClientRect();
+          const mx = ev.clientX - rect.left - chartX;
+          const wx = (mx - zoom.x) / zoom.k;
+          const factor = ev.deltaY < 0 ? 1.1 : 0.9;
+          const k2 = clamp(zoom.k * factor, 1, 100);
+          zoom.x = mx - wx * k2;
+          zoom.k = k2;
+          gScene.setAttribute('transform', `translate(${zoom.x},0) scale(${zoom.k},1)`);
+          renderAxes();
+        }, { passive: false });
+
+        let dragging = false; let lastX = 0;
+        svg.addEventListener('mousedown', (ev) => {
+          const rect = svg.getBoundingClientRect();
+          const mx = ev.clientX - rect.left - chartX;
+          if (mx >= 0 && mx <= chartW) {
+            dragging = true; lastX = mx;
+          }
+        });
+        svg.addEventListener('mousemove', (ev) => {
+          if (!dragging) return;
+          const rect = svg.getBoundingClientRect();
+          const mx = ev.clientX - rect.left - chartX;
+          const dx = mx - lastX; lastX = mx;
+          zoom.x += dx;
+          gScene.setAttribute('transform', `translate(${zoom.x},0) scale(${zoom.k},1)`);
+          renderAxes();
+        });
+        window.addEventListener('mouseup', () => { dragging = false; });
+        renderAxes();
       }
 
       function drawOverview(records, rows) {
