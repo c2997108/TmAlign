@@ -80,6 +80,7 @@
   T.parseFasta = parseFasta;
   T.parseQueries = parseQueries;
   T.parseFastaOrRaw = parseFastaOrRaw;
+  T.expandDegenerate = expandDegenerate;
   T.tmblast = tmblast;
   T.tmblastRows = tmblastRows;
   window.TmBLAST = T;

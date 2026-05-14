@@ -69,6 +69,7 @@
     <div class="actions">
       <button id="runBtn">Run TmBLAST</button>
       <button id="clearBtn">Clear</button>
+      <span id="status" class="small"></span>
     </div>
 
     <h2 style="margin-top:16px; font-size:18px;">アライメント概要</h2>
@@ -98,10 +99,19 @@
 
       // Example buttons populate sample inputs
       $("queryExampleBtn").addEventListener('click', () => {
-        const sample = `>MiFish-F
-GTCGGTAAAACTCGTGCCAGC
->MiFish-R
-CATAGTGGGGTATCTAATCCCAGTTTG
+        const sample = `>MiFishM-F
+GYYGGTAAAWCTCGTGCCAGC
+>MiFishM-R
+CATAGKRGGGTRTCTAATCCYMGTTTG
+
+>Mt16S-F
+CGCCTGTTTATCAAAAACAT
+>Mt16S-R
+CCGGTCTGAACTCAGATCACGT
+>MiDeca-F
+GGACGATAAGACCCTATAAA
+>MiDeca-R
+ACGCTGTTATCCCTAAAGT
 `;
         $("queryText").value = sample;
         if ($("queryFile")) $("queryFile").value = '';
@@ -116,9 +126,10 @@ GCTAGCGTAGCTTAATCAAAGCAAAACACTGAAGATGTTTAGATGGGCGTTGAAAAACCCCGCAAGCACAAAGGCTTGGT
 
       $("clearBtn").addEventListener('click', () => {
         $("output").textContent = '';
+        $("status").textContent = '';
       });
 
-      $("runBtn").addEventListener('click', () => {
+      $("runBtn").addEventListener('click', async () => {
         const fastaTxt = $("fastaText").value.trim();
         const queryTxt = $("queryText").value.trim();
         if (!fastaTxt || !queryTxt) {
@@ -149,13 +160,235 @@ GCTAGCGTAGCTTAATCAAAGCAAAACACTGAAGATGTTTAGATGGGCGTTGAAAAACCCCGCAAGCACAAAGGCTTGGT
           alert('クエリ（プライマーFASTA）が空、または認識できません');
           return;
         }
-        const lines = window.TmBLAST.tmblast(records, queries, k, minTm, minId, maxExp, opts);
-        $("output").textContent = lines.join('\n');
-
-        // Draw overview
-        const rows = window.TmBLAST.tmblastRows(records, queries, k, minTm, minId, maxExp, opts);
-        drawOverview(records, rows);
+        const started = performance.now();
+        setRunState(true, 'Preparing search...');
+        $("output").textContent = '';
+        try {
+          const result = await runTmblast(records, queries, k, minTm, minId, maxExp, opts, setStatus);
+          $("output").textContent = result.lines.join('\n');
+          drawOverview(records, result.rows);
+          const sec = ((performance.now() - started) / 1000).toFixed(2);
+          const mode = result.fallback ? 'main thread' : `${result.workerCount} worker(s), ${result.jobCount} expanded sequence(s)`;
+          setStatus(`Done in ${sec}s (${mode})`);
+        } catch (err) {
+          console.error(err);
+          const message = err && err.message ? err.message : String(err);
+          $("output").textContent = `Error: ${message}`;
+          setStatus('Error');
+        } finally {
+          setRunState(false);
+        }
       });
+
+      function setStatus(message) {
+        $("status").textContent = message || '';
+      }
+
+      function setRunState(running, message) {
+        $("runBtn").disabled = running;
+        if (message !== undefined) setStatus(message);
+      }
+
+      function getHardwareThreadLimit() {
+        const cores = typeof navigator !== 'undefined' ? Number(navigator.hardwareConcurrency) : 0;
+        return Number.isFinite(cores) && cores > 0 ? Math.floor(cores) : 8;
+      }
+
+      function getWorkerCount(jobCount) {
+        return Math.max(1, Math.min(jobCount || 1, getHardwareThreadLimit()));
+      }
+
+      function runTmblastSync(records, queries, k, minTm, minId, maxExp, opts) {
+        const jobs = createExpansionJobs(queries, maxExp);
+        const rawRows = [];
+        for (const job of jobs) {
+          const rows = window.TmBLAST.tmblastRows(records, [[job.qid, job.exp]], k, minTm, minId, 1, opts);
+          for (const row of rows) {
+            rawRows.push({
+              ...row,
+              _jobId: job.jobId,
+              _queryIndex: job.queryIndex,
+              _expansionIndex: job.expansionIndex,
+            });
+          }
+        }
+        const rows = postProcessRows(rawRows, queries);
+        const lines = rows.map(formatTmblastRow);
+        return { lines, rows, workerCount: 0, jobCount: jobs.length, fallback: true };
+      }
+
+      async function runTmblast(records, queries, k, minTm, minId, maxExp, opts, onProgress) {
+        if (!window.Worker) {
+          onProgress('Web Worker unavailable; running on main thread...');
+          return runTmblastSync(records, queries, k, minTm, minId, maxExp, opts);
+        }
+
+        try {
+          return await runTmblastWorkers(records, queries, k, minTm, minId, maxExp, opts, onProgress);
+        } catch (err) {
+          console.warn('Worker search failed; running on the main thread.', err);
+          onProgress('Worker search failed; running on main thread...');
+          return runTmblastSync(records, queries, k, minTm, minId, maxExp, opts);
+        }
+      }
+
+      function createExpansionJobs(queries, maxExp) {
+        const jobs = [];
+        queries.forEach(([qid, qseqRaw], queryIndex) => {
+          const exps = window.TmBLAST.expandDegenerate(qseqRaw, maxExp);
+          const uniq = Array.from(new Set(exps));
+          uniq.forEach((exp, expansionIndex) => {
+            jobs.push({
+              jobId: jobs.length,
+              queryIndex,
+              expansionIndex,
+              qid,
+              exp,
+            });
+          });
+        });
+        return jobs;
+      }
+
+      function formatTmblastRow(row) {
+        return `${row.qid}\t${row.exp}\t${row.tm.toFixed(2)}\t${row.name}\t${row.start}\t${row.end}\t${row.strand}\t${row.ident.toFixed(1)}\t${row.qalign}\t${row.dbalign}`;
+      }
+
+      function postProcessRows(rows, queries) {
+        const qidOrder = new Map();
+        queries.forEach(([qid], queryIndex) => {
+          if (!qidOrder.has(qid)) qidOrder.set(qid, queryIndex);
+        });
+
+        const bestByRegion = new Map();
+        rows.forEach((row, rowIndex) => {
+          const queryIndex = Number.isInteger(row._queryIndex) ? row._queryIndex : (qidOrder.get(row.qid) ?? 0);
+          const key = `${queryIndex}\t${row.name}\t${row.start}\t${row.end}\t${row.strand}`;
+          const candidate = { ...row, _queryIndex: queryIndex, _rowIndex: rowIndex };
+          const current = bestByRegion.get(key);
+          if (
+            !current ||
+            candidate.tm > current.tm ||
+            (candidate.tm === current.tm && candidate.ident > current.ident)
+          ) {
+            bestByRegion.set(key, candidate);
+          }
+        });
+
+        return Array.from(bestByRegion.values()).sort((a, b) => {
+          if (a._queryIndex !== b._queryIndex) return a._queryIndex - b._queryIndex;
+          if (b.tm !== a.tm) return b.tm - a.tm;
+          if (b.ident !== a.ident) return b.ident - a.ident;
+          if (a.name !== b.name) return a.name.localeCompare(b.name);
+          if (a.start !== b.start) return a.start - b.start;
+          if (a.end !== b.end) return a.end - b.end;
+          if (a.strand !== b.strand) return a.strand.localeCompare(b.strand);
+          return a._rowIndex - b._rowIndex;
+        }).map(({ _jobId, _queryIndex, _expansionIndex, _rowIndex, ...row }) => row);
+      }
+
+      function runTmblastWorkers(records, queries, k, minTm, minId, maxExp, opts, onProgress) {
+        const jobs = createExpansionJobs(queries, maxExp);
+        const workerCount = getWorkerCount(jobs.length);
+        const workerUrl = new URL('./web/tmblast_worker.js', window.location.href).href;
+        const results = new Array(jobs.length);
+        const workers = [];
+        let nextJobIndex = 0;
+        let completed = 0;
+        let settled = false;
+
+        onProgress(`Starting ${workerCount} worker(s) for ${jobs.length} expanded sequence(s)...`);
+
+        return new Promise((resolve, reject) => {
+          const cleanup = () => {
+            for (const worker of workers) worker.terminate();
+          };
+          const fail = (err) => {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            reject(err);
+          };
+          const finishIfDone = () => {
+            if (settled || completed !== jobs.length) return;
+            settled = true;
+            cleanup();
+            const rawRows = [];
+            for (const result of results) {
+              if (!result) continue;
+              rawRows.push(...result.rows);
+            }
+            const rows = postProcessRows(rawRows, queries);
+            const lines = rows.map(formatTmblastRow);
+            resolve({ lines, rows, workerCount, jobCount: jobs.length, fallback: false });
+          };
+          const assignNext = (worker) => {
+            if (settled) return;
+            if (nextJobIndex >= jobs.length) {
+              finishIfDone();
+              return;
+            }
+            const job = jobs[nextJobIndex++];
+            worker.postMessage({
+              type: 'search',
+              jobId: job.jobId,
+              queryIndex: job.queryIndex,
+              expansionIndex: job.expansionIndex,
+              qid: job.qid,
+              exp: job.exp,
+            });
+          };
+
+          for (let workerId = 0; workerId < workerCount; workerId++) {
+            let worker;
+            try {
+              worker = new Worker(workerUrl, { type: 'module' });
+            } catch (err) {
+              fail(err);
+              break;
+            }
+            workers.push(worker);
+            worker.onmessage = (event) => {
+              const msg = event.data || {};
+              if (msg.type === 'ready') {
+                assignNext(worker);
+                return;
+              }
+              if (msg.type === 'result') {
+                results[msg.jobId] = {
+                  rows: (msg.rows || []).map(row => ({
+                    ...row,
+                    _jobId: msg.jobId,
+                    _queryIndex: msg.queryIndex,
+                    _expansionIndex: msg.expansionIndex,
+                  })),
+                };
+                completed++;
+                onProgress(`Searching... ${completed}/${jobs.length} expanded sequence(s) done`);
+                assignNext(worker);
+                finishIfDone();
+                return;
+              }
+              if (msg.type === 'error') {
+                const detail = msg.error && msg.error.message ? msg.error.message : 'Worker error';
+                fail(new Error(detail));
+              }
+            };
+            worker.onerror = (event) => {
+              fail(new Error(event.message || 'Worker error'));
+            };
+            worker.postMessage({
+              type: 'init',
+              workerId,
+              records,
+              k,
+              minTm,
+              minIdentity: minId,
+              opts,
+            });
+          }
+        });
+      }
 
       function drawOverview(records, rows) {
         const container = $("overview");

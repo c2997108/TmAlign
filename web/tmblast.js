@@ -236,52 +236,87 @@ export function searchRecord(name, seq, query, k, revFlag, minTm, minIdentity, o
   return rows;
 }
 
-export function tmblast(records, queries, k, minTm, minIdentity, maxExpansions, opts) {
+export function tmblastExpandedQuery(records, qid, exp, k, minTm, minIdentity, opts) {
+  const lines = [];
+  const rows = [];
+  const rowsAll = [];
+  for (const [name, seq] of records) {
+    rowsAll.push(...searchRecord(name, seq, exp, k, false, minTm, minIdentity, opts));
+    rowsAll.push(...searchRecord(name, seq, revcomp(exp), k, true, minTm, minIdentity, opts));
+  }
+  rowsAll.sort((a, b) => b[0] - a[0]);
+  const emitted = new Set();
+  for (const [tm, name, dbs, dbe, strand, ident, qalign, dbalign] of rowsAll) {
+    const key = `${name}\t${dbs}\t${dbe}\t${strand}\t${qalign}\t${dbalign}`;
+    if (emitted.has(key)) continue;
+    emitted.add(key);
+    lines.push(`${qid}\t${exp}\t${tm.toFixed(2)}\t${name}\t${dbs}\t${dbe}\t${strand}\t${ident.toFixed(1)}\t${qalign}\t${dbalign}`);
+    rows.push({ qid, exp, tm, name, start: dbs, end: dbe, strand, ident, qalign, dbalign });
+  }
+  return { lines, rows };
+}
+
+export function formatTmblastRow(row) {
+  return `${row.qid}\t${row.exp}\t${row.tm.toFixed(2)}\t${row.name}\t${row.start}\t${row.end}\t${row.strand}\t${row.ident.toFixed(1)}\t${row.qalign}\t${row.dbalign}`;
+}
+
+export function sortAndDedupeRows(rows) {
+  const bestByRegion = new Map();
+  rows.forEach((row, index) => {
+    const key = `${row.qid}\t${row.name}\t${row.start}\t${row.end}\t${row.strand}`;
+    const current = bestByRegion.get(key);
+    const candidate = { ...row, _order: index };
+    if (
+      !current ||
+      candidate.tm > current.tm ||
+      (candidate.tm === current.tm && candidate.ident > current.ident)
+    ) {
+      bestByRegion.set(key, candidate);
+    }
+  });
+
+  return Array.from(bestByRegion.values()).sort((a, b) => {
+    if (b.tm !== a.tm) return b.tm - a.tm;
+    if (b.ident !== a.ident) return b.ident - a.ident;
+    if (a.name !== b.name) return a.name.localeCompare(b.name);
+    if (a.start !== b.start) return a.start - b.start;
+    if (a.end !== b.end) return a.end - b.end;
+    if (a.strand !== b.strand) return a.strand.localeCompare(b.strand);
+    return a._order - b._order;
+  }).map(({ _order, ...row }) => row);
+}
+
+export function tmblastQuery(records, query, k, minTm, minIdentity, maxExpansions, opts) {
+  const [qid, qseqRaw] = query;
+  const rows = [];
+  const exps = expandDegenerate(qseqRaw, maxExpansions);
+  const uniq = Array.from(new Set(exps));
+  for (const exp of uniq) {
+    const result = tmblastExpandedQuery(records, qid, exp, k, minTm, minIdentity, opts);
+    rows.push(...result.rows);
+  }
+  const sortedRows = sortAndDedupeRows(rows);
+  const lines = sortedRows.map(formatTmblastRow);
+  return { lines, rows: sortedRows };
+}
+
+export function tmblastCombined(records, queries, k, minTm, minIdentity, maxExpansions, opts) {
   // records: [ [name, seq], ... ]
   // queries: [ [id, seq], ... ] (IUPAC allowed)
   const lines = [];
-  for (const [qid, qseqRaw] of queries) {
-    const exps = expandDegenerate(qseqRaw, maxExpansions);
-    const uniq = Array.from(new Set(exps));
-    for (const exp of uniq) {
-      const rowsAll = [];
-      for (const [name, seq] of records) {
-        rowsAll.push(...searchRecord(name, seq, exp, k, false, minTm, minIdentity, opts));
-        rowsAll.push(...searchRecord(name, seq, revcomp(exp), k, true, minTm, minIdentity, opts));
-      }
-      rowsAll.sort((a, b) => b[0] - a[0]);
-      const emitted = new Set();
-      for (const [tm, name, dbs, dbe, strand, ident, qalign, dbalign] of rowsAll) {
-        const key = `${name}\t${dbs}\t${dbe}\t${strand}\t${qalign}\t${dbalign}`;
-        if (emitted.has(key)) continue;
-        emitted.add(key);
-        lines.push(`${qid}\t${exp}\t${tm.toFixed(2)}\t${name}\t${dbs}\t${dbe}\t${strand}\t${ident.toFixed(1)}\t${qalign}\t${dbalign}`);
-      }
-    }
+  const rows = [];
+  for (const query of queries) {
+    const result = tmblastQuery(records, query, k, minTm, minIdentity, maxExpansions, opts);
+    lines.push(...result.lines);
+    rows.push(...result.rows);
   }
-  return lines;
+  return { lines, rows };
+}
+
+export function tmblast(records, queries, k, minTm, minIdentity, maxExpansions, opts) {
+  return tmblastCombined(records, queries, k, minTm, minIdentity, maxExpansions, opts).lines;
 }
 
 export function tmblastRows(records, queries, k, minTm, minIdentity, maxExpansions, opts) {
-  const rowsOut = [];
-  for (const [qid, qseqRaw] of queries) {
-    const exps = expandDegenerate(qseqRaw, maxExpansions);
-    const uniq = Array.from(new Set(exps));
-    for (const exp of uniq) {
-      const rowsAll = [];
-      for (const [name, seq] of records) {
-        rowsAll.push(...searchRecord(name, seq, exp, k, false, minTm, minIdentity, opts));
-        rowsAll.push(...searchRecord(name, seq, revcomp(exp), k, true, minTm, minIdentity, opts));
-      }
-      rowsAll.sort((a, b) => b[0] - a[0]);
-      const emitted = new Set();
-      for (const [tm, name, dbs, dbe, strand, ident, qalign, dbalign] of rowsAll) {
-        const key = `${name}\t${dbs}\t${dbe}\t${strand}\t${qalign}\t${dbalign}`;
-        if (emitted.has(key)) continue;
-        emitted.add(key);
-        rowsOut.push({ qid, exp, tm, name, start: dbs, end: dbe, strand, ident, qalign, dbalign });
-      }
-    }
-  }
-  return rowsOut;
+  return tmblastCombined(records, queries, k, minTm, minIdentity, maxExpansions, opts).rows;
 }
