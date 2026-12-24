@@ -1,0 +1,73 @@
+motif_5to3,class,ddG25,ddG37,ddG50,ddG60,ddG67,ddH_linearfit_kcal_mol,ddS_linearfit_cal_mol_K,rms_resid
+aCa,"1-nt bulge, single position",2.667,2.72,2.774,2.8,2.823,1.58,-3.68,0.005
+aCg,"1-nt bulge, single position",2.705,2.735,2.764,2.773,2.767,2.21,-1.71,0.007
+aCt,"1-nt bulge, single position",2.92,2.938,2.959,2.963,2.948,2.62,-1.01,0.006
+aGa,"1-nt bulge, single position",3.078,2.988,2.931,2.876,2.848,4.61,5.21,0.006
+aGc,"1-nt bulge, single position",2.964,2.807,2.748,2.705,2.685,4.59,5.68,0.02
+aGt,"1-nt bulge, single position",3.163,2.957,2.816,2.734,2.675,6.38,10.98,0.022
+aTa,"1-nt bulge, single position",2.679,2.717,2.764,2.768,2.78,1.97,-2.41,0.008
+aTc,"1-nt bulge, single position",2.552,2.563,2.604,2.628,2.649,1.76,-2.62,0.004
+aTg,"1-nt bulge, single position",2.613,2.63,2.652,2.656,2.648,2.29,-1.11,0.006
+cAc,"1-nt bulge, single position",2.819,2.789,2.766,2.739,2.719,3.49,2.25,0.003
+cAg,"1-nt bulge, single position",2.479,2.486,2.483,2.468,2.462,2.64,0.49,0.005
+cAt,"1-nt bulge, single position",3.034,2.978,2.927,2.88,2.85,4.33,4.34,0.002
+cGa,"1-nt bulge, single position",2.732,2.702,2.688,2.665,2.655,3.23,1.7,0.003
+cGc,"1-nt bulge, single position",2.947,2.86,2.81,2.77,2.745,4.25,4.46,0.009
+cGt,"1-nt bulge, single position",2.558,2.522,2.516,2.507,2.504,2.85,1.04,0.006
+cTa,"1-nt bulge, single position",2.981,2.967,2.943,2.914,2.902,3.59,2.01,0.003
+cTc,"1-nt bulge, single position",3.022,3.035,3.042,3.039,3.034,2.92,-0.36,0.004
+cTg,"1-nt bulge, single position",2.846,2.835,2.836,2.831,2.834,2.92,0.26,0.003
+gAc,"1-nt bulge, single position",3.257,3.202,3.154,3.118,3.094,4.38,3.79,0.003
+gAg,"1-nt bulge, single position",2.676,2.575,2.494,2.448,2.431,4.4,5.85,0.011
+gAt,"1-nt bulge, single position",2.97,2.868,2.804,2.751,2.726,4.59,5.51,0.009
+gCa,"1-nt bulge, single position",2.608,2.634,2.662,2.666,2.669,2.16,-1.53,0.006
+gCg,"1-nt bulge, single position",2.575,2.559,2.528,2.521,2.533,3.04,1.54,0.008
+gCt,"1-nt bulge, single position",2.612,2.658,2.7,2.696,2.698,2.03,-2.03,0.011
+gTa,"1-nt bulge, single position",2.697,2.708,2.738,2.739,2.741,2.32,-1.26,0.006
+gTc,"1-nt bulge, single position",3.006,2.971,2.971,2.969,2.97,3.14,0.53,0.007
+gTg,"1-nt bulge, single position",3.068,2.839,2.665,2.586,2.573,6.6,12.08,0.035
+tAc,"1-nt bulge, single position",3.197,3.116,3.06,2.997,2.959,4.79,5.37,0.005
+tAg,"1-nt bulge, single position",2.912,2.766,2.677,2.621,2.587,5.03,7.25,0.017
+tAt,"1-nt bulge, single position",3.128,3.026,2.963,2.895,2.853,4.95,6.16,0.007
+tCa,"1-nt bulge, single position",2.787,2.767,2.755,2.743,2.735,3.13,1.16,0.002
+tCg,"1-nt bulge, single position",2.931,2.889,2.852,2.82,2.798,3.87,3.15,0.003
+tCt,"1-nt bulge, single position",3.001,2.988,3.0,2.978,2.959,3.18,0.61,0.008
+tGa,"1-nt bulge, single position",3.14,2.957,2.767,2.657,2.613,7.03,13.13,0.019
+tGc,"1-nt bulge, single position",3.184,3.059,3.002,2.946,2.911,4.87,5.79,0.012
+tGt,"1-nt bulge, single position",3.057,2.819,2.717,2.666,2.636,5.61,8.89,0.036
+aCCa,"1-nt bulge, two degenerate positions",2.519,2.595,2.634,2.629,2.626,1.9,-2.21,0.018
+aCCg,"1-nt bulge, two degenerate positions",2.776,2.787,2.772,2.744,2.721,3.21,1.39,0.01
+aCCt,"1-nt bulge, two degenerate positions",2.424,2.471,2.518,2.53,2.534,1.63,-2.7,0.008
+aGGa,"1-nt bulge, two degenerate positions",2.541,2.503,2.458,2.403,2.354,3.8,4.18,0.008
+aGGc,"1-nt bulge, two degenerate positions",2.91,2.759,2.613,2.528,2.428,6.15,10.92,0.01
+aGGt,"1-nt bulge, two degenerate positions",3.016,2.747,2.503,2.353,2.274,8.26,17.75,0.023
+aTTa,"1-nt bulge, two degenerate positions",2.494,2.522,2.523,2.498,2.48,2.64,0.39,0.012
+aTTc,"1-nt bulge, two degenerate positions",2.68,2.697,2.698,2.695,2.68,2.69,-0.0,0.006
+aTTg,"1-nt bulge, two degenerate positions",2.802,2.741,2.693,2.651,2.606,4.07,4.27,0.005
+cAAc,"1-nt bulge, two degenerate positions",2.467,2.483,2.465,2.431,2.413,3.0,1.69,0.011
+cAAg,"1-nt bulge, two degenerate positions",2.329,2.31,2.278,2.245,2.228,3.11,2.58,0.004
+cAAt,"1-nt bulge, two degenerate positions",2.361,2.333,2.308,2.275,2.26,3.1,2.46,0.003
+cGGa,"1-nt bulge, two degenerate positions",2.669,2.518,2.453,2.438,2.426,4.15,5.19,0.027
+cGGc,"1-nt bulge, two degenerate positions",2.566,2.485,2.441,2.409,2.384,3.72,3.95,0.009
+cGGt,"1-nt bulge, two degenerate positions",2.244,2.254,2.25,2.229,2.211,2.51,0.82,0.008
+cTTa,"1-nt bulge, two degenerate positions",2.606,2.587,2.577,2.554,2.541,3.06,1.52,0.003
+cTTc,"1-nt bulge, two degenerate positions",2.731,2.745,2.751,2.735,2.718,2.83,0.28,0.008
+cTTg,"1-nt bulge, two degenerate positions",2.781,2.796,2.752,2.708,2.667,3.75,3.12,0.014
+gAAc,"1-nt bulge, two degenerate positions",2.521,2.56,2.538,2.505,2.473,3.04,1.6,0.016
+gAAg,"1-nt bulge, two degenerate positions",2.846,2.537,2.406,2.384,2.366,5.85,10.51,0.065
+gAAt,"1-nt bulge, two degenerate positions",2.7,2.626,2.562,2.495,2.447,4.43,5.79,0.005
+gCCa,"1-nt bulge, two degenerate positions",2.546,2.639,2.662,2.667,2.666,1.95,-2.18,0.018
+gCCg,"1-nt bulge, two degenerate positions",2.677,2.729,2.752,2.755,2.759,2.22,-1.61,0.01
+gCCt,"1-nt bulge, two degenerate positions",2.527,2.582,2.623,2.638,2.634,1.76,-2.65,0.01
+gTTa,"1-nt bulge, two degenerate positions",2.54,2.522,2.508,2.488,2.473,3.02,1.6,0.002
+gTTc,"1-nt bulge, two degenerate positions",2.577,2.626,2.643,2.646,2.627,2.21,-1.32,0.012
+gTTg,"1-nt bulge, two degenerate positions",2.598,2.611,2.644,2.649,2.639,2.17,-1.45,0.008
+tAAc,"1-nt bulge, two degenerate positions",2.492,2.45,2.399,2.359,2.312,3.71,4.06,0.004
+tAAg,"1-nt bulge, two degenerate positions",2.331,2.336,2.319,2.299,2.282,2.75,1.33,0.006
+tAAt,"1-nt bulge, two degenerate positions",2.551,2.488,2.401,2.339,2.301,4.44,6.3,0.003
+tCCa,"1-nt bulge, two degenerate positions",2.719,2.75,2.754,2.742,2.731,2.73,-0.04,0.009
+tCCg,"1-nt bulge, two degenerate positions",2.957,2.938,2.921,2.881,2.852,3.68,2.39,0.008
+tCCt,"1-nt bulge, two degenerate positions",2.678,2.678,2.656,2.64,2.616,3.15,1.53,0.005
+tGGa,"1-nt bulge, two degenerate positions",2.77,2.628,2.563,2.51,2.472,4.57,6.19,0.015
+tGGc,"1-nt bulge, two degenerate positions",2.766,2.662,2.582,2.533,2.496,4.59,6.19,0.01
+tGGt,"1-nt bulge, two degenerate positions",2.33,2.324,2.34,2.322,2.291,2.4,0.22,0.012

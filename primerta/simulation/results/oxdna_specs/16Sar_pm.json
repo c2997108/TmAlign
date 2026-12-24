@@ -1,0 +1,9 @@
+{
+ "name": "16Sar_pm",
+ "primer": "CGCCTGTTTATCAAAAACAT",
+ "bottom": "GCGGACAAATAGTTTTTGTA",
+ "pairs": null,
+ "T": 64.0,
+ "salt": 1.0,
+ "note": "16Sar-L, perfect target"
+}

@@ -1,0 +1,9 @@
+{
+ "name": "OL_010GG",
+ "primer": "CGACGTGCTGAATGTGCTG",
+ "bottom": "GCTGCACGAGTTACACGAC",
+ "pairs": null,
+ "T": 64.0,
+ "salt": 1.0,
+ "note": "1 mismatch G.G"
+}

@@ -1,0 +1,9 @@
+{
+ "name": "OL_101",
+ "primer": "CGACGTGCTGAATGTGCTG",
+ "bottom": "GCTGCACGCCCTACACGAC",
+ "pairs": null,
+ "T": 57.0,
+ "salt": 1.0,
+ "note": "2 mismatches 1 bp apart T.C A.C"
+}
