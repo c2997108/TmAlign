@@ -96,5 +96,6 @@ NUPACK と UNAFold(OligoArrayAux)のパラメータは、利用条件の制限�
 - リポジトリの LICENSE は MIT ですが、`params.json`、`posterior.npz`、`fit/posterior_cov.npz` は、**非営利に限る条件の付いた論文の測定値も使って**推定しています。Oliveira 2020(使ったのは 3,702)のほか、文献の融解実験(Na⁺)でも、1,816測定(使ったのは 1,671)のうち、少なくとも10論文の307測定(使ったのは 278)がそうです(Tanaka 2005、You 2006、Fish 2007、Bahr 2008、Owczarzy 2011、Wienken 2011、Moreira 2015、Strom 2015、Schmidt 2018、Rangadurai 2022)。`pcr_rules.json` の3'側のミスマッチの値(`terminal`、`internal`)にも、同じような条件の付いた Stadhouders 2010 の測定値を使っています。
   - 営利を目的としない研究で使うぶんには問題ありませんが、製品に組み込む、有償で配るといった場合は、権利者に確認するか、これらを外して推定し直してください(推定し直すには、このリポジトリに入れていない表が要ります)。
   - ヘアピンループの補正(`primerta/hybrid.py` の `hairpin_fix` の5つの定数)も Oliveira 2020 に合わせてあり、推定し直しても変わりません。外す場合は、この定数も決め直してください。
+  - ウェブ版の `web/primerta.data.js`(リポジトリの一番上の `web/` フォルダー)にも、これらの値から作った表が入っています。ヘアピンループの補正の定数は `wasm/src/duplex.rs` にもあります。外す場合は、`python wasm/build.py` で作り直してください。
 - 論文に使うときは、少なくとも Ke 2025、Oliveira 2020、Owczarzy 2004・2008、SantaLucia & Hicks 2004 を引用してください。
 - 推定し直す手順は [fit/README.md](../fit/README.md) にあります。
