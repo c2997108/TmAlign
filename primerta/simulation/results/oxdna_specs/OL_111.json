@@ -1,0 +1,9 @@
+{
+ "name": "OL_111",
+ "primer": "CGACGTGCTGAATGTGCTG",
+ "bottom": "GCTGCACGCACTACACGAC",
+ "pairs": null,
+ "T": 60.0,
+ "salt": 1.0,
+ "note": "3 mismatches"
+}

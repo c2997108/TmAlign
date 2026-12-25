@@ -17,16 +17,48 @@
       .small { font-size: 12px; color: #555; }
       .actions { margin: 8px 0; display: flex; gap: 8px; }
       button { padding: 6px 12px; }
-      .output { white-space: pre; background: #fafafa; border: 1px solid #ddd; padding: 8px; min-height: 180px; overflow: auto; }
       .note { color: #666; }
       label { font-weight: 600; }
-      .tooltip { position: fixed; pointer-events: none; background: #fff; color: #111; border: 1px solid #ccc; box-shadow: 0 2px 6px rgba(0,0,0,0.12); padding: 6px 8px; border-radius: 4px; font-size: 12px; max-width: 520px; z-index: 9999; }
+      #pcrOverview, #overview { overflow: auto; max-height: 640px; }
+      code { overflow-wrap: anywhere; }
+      .controls .inline { max-width: 100%; }
+      .controls label { flex: none; }
+      .controls select { min-width: 0; max-width: 320px; }
+      #fastaNote { overflow-wrap: anywhere; }
+      .notes { margin: 8px 0; padding: 0; list-style: none; font-size: 13px; color: #8a4b00; white-space: pre-line; overflow-wrap: anywhere; }
+      .scroll { max-height: 420px; overflow: auto; margin: 6px 0; }
+      .scroll.tall { max-height: 640px; }
+      table.list { border-collapse: separate; border-spacing: 0; border: solid #ddd; border-width: 1px 0 0 1px; font-size: 13px; }
+      table.list th, table.list td { border: solid #ddd; border-width: 0 1px 1px 0; padding: 3px 8px; text-align: left; vertical-align: top; white-space: nowrap; }
+      table.list th { background: #f4f4f4; position: sticky; top: 0; z-index: 1; white-space: normal; min-width: 3em; }
+      table.list th .small { font-weight: normal; }
+      table.list th:first-child, table.list td:first-child { position: sticky; left: 0; }
+      table.list th:first-child { z-index: 2; min-width: 5em; } table.list td:first-child { background: #fff; }
+      @media (max-width: 700px) { table.list td:first-child { position: static; } table.list th:first-child { left: auto; z-index: 1; } }
+      table.list td.num { text-align: right; font-variant-numeric: tabular-nums; }
+      table.list td.seq { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      table.list td.wrap { white-space: normal; min-width: 420px; }
+      table.list td.wrap pre { margin: 0 0 4px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; color: #111; }
+      .high { color: #1a7f37; } .mid { color: #9a6700; } .low { color: #b42318; }
+      .caution { color: #8a4b00; } .danger { color: #b42318; }
+      .align { display: inline-grid; grid-template-columns: auto auto auto; column-gap: 6px; line-height: 1.3; white-space: pre; }
+      .align .label { font-size: 11px; color: #555; align-self: center; }
+      .align .label:nth-child(3n+1) { text-align: right; }
+      .letters { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; }
+      .mismatch { background: #ffc9c4; color: #8f1408; font-weight: 700; } .gap { background: #ffdca8; color: #7a4100; } .unknown { background: #dcdfe4; } .loose { color: #888; }
+      [hidden] { display: none !important; }
+      .tooltip .align { margin-top: 4px; }
+      .tooltip { position: fixed; pointer-events: none; background: #fff; color: #111; border: 1px solid #ccc; box-shadow: 0 2px 6px rgba(0,0,0,0.12); padding: 6px 8px; border-radius: 4px; font-size: 12px; max-width: min(720px, 90vw); z-index: 9999; }
     </style>
+    <script defer src="./web/queries.js"></script>
+    <script defer src="./web/primerta.data.js"></script>
+    <script defer src="./web/primerta.js"></script>
   </head>
   <body>
     <header>
       <h1>TmBLAST (ブラウザ版)</h1>
-      <div class="note">FASTA をブラウザに読み込み、IUPAC 縮重クエリを展開して Tm ベースで探索します（近似 NN モデル）。</div>
+      <div class="note" data-engine="primerta">プライマーが結合する場所を FASTA の中から探し、Tm、推奨アニーリング温度、PCR での増えやすさを計算します。ミスマッチ、ギャップ、縮重塩基があっても計算できます。計算はすべてブラウザーの中で行い、配列はどこにも送りません（<a href="https://github.com/c2997108/TmAlign/tree/main/primerta">計算方法</a>）。</div>
+      <div class="note" data-engine="legacy" hidden>FASTA をブラウザに読み込み、IUPAC 縮重クエリを展開して Tm ベースで探索します（近似 NN モデル）。</div>
     </header>
 
     <div class="row">
@@ -37,27 +69,50 @@
           <button id="queryExampleBtn" type="button">example</button>
           <span class="small">または下のテキストに貼り付け</span>
         </div>
-        <textarea id="queryText" placeholder=">MiFish-F&#10;GTCGGTAAAACTCGTGCCAGC&#10;>MiFish-R&#10;CATAGTGGGGTATCTAATCCCAGTTTG&#10;"></textarea>
+        <textarea id="queryText" placeholder=">MiFish-F&#10;GTCGGTAAAACTCGTGCCAGC&#10;>MiFish-R&#10;CATAGTGGGGTATCTAATCCCAGTTTG&#10;>LCO COI F&#10;GGTCAACAAATCATAAAGATATTGG&#10;>HCO COI R&#10;TAAACTTCAGGGTGACCAAAAAATCA&#10;"></textarea>
+        <div class="small">F と R の組は、名前の付け方で決まります。(1) 名前（FASTA では、最初の空白まで）の最後の文字だけが F と R で違う: <code>&gt;MiFish-F</code> と <code>&gt;MiFish-R</code>。(2) 名前のあとに、空白、組の名前、空白、F か R を書く: <code>&gt;LCO COI F</code> と <code>&gt;HCO COI R</code>。同じ組に F や R が何本あっても、すべての組み合わせを調べます。</div>
       </div>
       <div class="col">
         <label>ゲノムFASTA</label>
         <div class="controls">
-          <input type="file" id="fastaFile" accept=".fa,.fasta,.fna,.ffn,.txt" />
+          <input type="file" id="fastaFile" accept=".fa,.fasta,.fna,.ffn,.txt" autocomplete="off" />
           <button id="fastaExampleBtn" type="button">example</button>
           <span class="small">または下のテキストに貼り付け</span>
         </div>
         <textarea id="fastaText" placeholder=">chr1&#10;ACGT...&#10;"></textarea>
+        <div id="fastaNote" class="small"></div>
       </div>
     </div>
 
     <div class="controls">
-      <div class="inline"><label for="k">k</label><input id="k" type="number" value="4" min="1" /></div>
+      <div class="inline"><label for="engine">計算エンジン</label>
+        <select id="engine" autocomplete="off">
+          <option value="primerta" selected>primerta（既定）</option>
+          <option value="legacy">従来エンジン（k-mer 探索 + 近似 NN）</option>
+        </select>
+      </div>
       <div class="inline"><label for="minTm">min Tm</label><input id="minTm" type="number" value="30" step="0.1" /></div>
       <div class="inline"><label for="minId">min identity %</label><input id="minId" type="number" value="65" step="0.1" /></div>
-      <div class="inline"><label for="maxExp">max expansions</label><input id="maxExp" type="number" value="100000" /></div>
+      <div class="inline" data-engine="primerta"><label for="maxProduct">最大の産物長 (bp)</label><input id="maxProduct" type="number" value="5000" min="1" /></div>
+      <div class="inline" data-engine="legacy" hidden><label for="k">k</label><input id="k" type="number" value="4" min="1" /></div>
+      <div class="inline" data-engine="legacy" hidden><label for="maxExp">max expansions</label><input id="maxExp" type="number" value="100000" /></div>
     </div>
 
-    <div class="controls">
+    <div data-engine="primerta" hidden>
+      <div class="controls">
+        <div class="inline"><label for="buffer">PCR 試薬</label><select id="buffer" autocomplete="off"></select></div>
+        <div class="inline"><label for="mono">1価イオン (mM)</label><input id="mono" type="number" value="55" min="0" step="any" autocomplete="off" title="K+ + Na+ + NH4+ + Tris/2" /></div>
+        <div class="inline"><label for="mgTotal">Mg2+ (mM)</label><input id="mgTotal" type="number" value="1.5" min="0" step="any" autocomplete="off" title="Mg2+ の総濃度" /></div>
+        <div class="inline"><label for="dntpTotal">dNTP 合計 (mM)</label><input id="dntpTotal" type="number" value="0.8" min="0" step="any" autocomplete="off" title="4種類の合計。各 0.2 mM なら 0.8" /></div>
+        <div class="inline"><label for="primerUM">プライマー (µM)</label><input id="primerUM" type="number" value="0.2" min="0" step="any" autocomplete="off" title="プライマー1本の終濃度" /></div>
+        <div class="inline"><label for="dmso">DMSO (%)</label><input id="dmso" type="number" value="0" min="0" step="any" autocomplete="off" /></div>
+        <div class="inline"><label for="ta">Ta (°C)</label><input id="ta" type="number" min="0" max="100" step="any" placeholder="推奨値" autocomplete="off" title="増幅の遅れを評価するアニーリング温度。空欄なら、プライマー (F と R の組) ごとの推奨値" /></div>
+        <div class="inline"><input id="tailed" type="checkbox" autocomplete="off" /><label for="tailed" title="アダプターなどが付くプライマー。配列は、鋳型に合う部分だけを入力します">5' 側に尾部が付く</label></div>
+      </div>
+      <div id="bufferNote" class="small"></div>
+    </div>
+
+    <div class="controls" data-engine="legacy" hidden>
       <div class="inline"><label for="primerConc">primer conc (nM)</label><input id="primerConc" type="number" value="100" step="1" /></div>
       <div class="inline"><label for="Na">Na (mM)</label><input id="Na" type="number" value="0" step="0.1" /></div>
       <div class="inline"><label for="K">K (mM)</label><input id="K" type="number" value="50" step="0.1" /></div>
@@ -67,41 +122,117 @@
     </div>
 
     <div class="actions">
-      <button id="runBtn">Run TmBLAST</button>
+      <button id="runBtn" disabled>Run TmBLAST</button>
+      <button id="cancelBtn" type="button" hidden>中止</button>
       <button id="clearBtn">Clear</button>
-      <span id="status" class="small"></span>
+      <span id="status" class="small">計算エンジンを読み込んでいます…</span>
     </div>
+    <ul id="notes" class="notes"></ul>
 
     <h2 style="margin-top:16px; font-size:18px;">PCR産物概要</h2>
     <div id="pcrOverview"></div>
+    <div id="productSection" hidden>
+      <div class="small">鋳型ごと、F と R の組み合わせごとに、増幅の遅れが最も小さい部位の組。遅れ = 完全に合う鋳型を十分に低い温度で増やす場合より、増幅が何サイクル遅れるか。見込み: 高い = 3 サイクル以内、中間 = 14 サイクル以内（鋳型が少ない試料や、よく合う別の配列が混ざった試料では増えにくい）、低い = それより大きい。</div>
+      <div id="productTable" class="scroll"></div>
+      <button id="saveProductsBtn" type="button">産物の表を保存 (TSV)</button>
+    </div>
 
     <h2 style="margin-top:16px; font-size:18px;">ヒット概要</h2>
     <div class="small note">NCBI BLAST 風の概要図。各参照エントリを横棒で示し、ヒット位置を色付きバーで表示します（色: クエリID、端の三角: ストランド。+ は右端に右向き、- は左端に左向き）。</div>
     <div id="overview"></div>
 
     <h2 style="margin-top:16px; font-size:18px;">RAW 出力</h2>
-    <div class="small">出力: <code>query_id\texpanded_query\tTm\tcontig\tstart\tend\tstrand\tidentity\tquery_align\tdb_align</code></div>
-    <div id="output" class="output"></div>
+    <div class="small">見つかった部位の一覧。アライメントは、上がプライマー、下が鋳型で、どちらもプライマーの 5'→3' の向きに読みます（鎖が - の部位では、鋳型の逆相補鎖）。色: <span class="letters mismatch">A</span> ミスマッチ、<span class="letters gap">-</span> ギャップ、<span class="letters unknown">N</span> 鋳型の塩基が不明<span data-raw="primerta">、<span class="letters loose">A</span> 同じ塩基だが、まわりが合わないので塩基対を作らない。見出しの下は、保存する TSV での列の名前です（<a href="https://github.com/c2997108/TmAlign/tree/main/primerta#%E5%87%BA%E5%8A%9B%E3%81%AE%E4%B8%BB%E3%81%AA%E5%88%97">列の説明</a>）</span><span data-raw="legacy" hidden>。保存する TSV には見出しの行がなく、列は左から <code>query_id</code>、<code>expanded_query</code>、<code>Tm</code>、<code>contig</code>、<code>start</code>、<code>end</code>、<code>strand</code>、<code>identity</code>、<code>query_align</code>、<code>db_align</code> です</span>。TSV の query_align と db_align は、鋳型の + 鎖の向きです。</div>
+    <div class="actions"><button id="saveHitsBtn" type="button" disabled>RAW 出力を保存 (TSV)</button></div>
+    <div id="output" class="scroll tall"></div>
+
+    <div id="primerSection" hidden>
+      <h2 style="margin-top:16px; font-size:18px;">プライマー</h2>
+      <div class="small">完全に合う鋳型での値。推奨 Ta は、選んだ試薬で勧められるアニーリング温度。「遅れ始める温度」より高いと、結合が弱くて増幅が遅れます。F と R がそろった組のプライマーは、最も低い推奨 Ta に合わせて評価します。</div>
+      <div class="small">プライマーダイマーは、同じ組のすべてのプライマーどうしと、同じプライマーの2本どうし（セルフダイマー。中程度以上のときだけ書きます）で調べます。入力していない 5' 側の尾部（アダプターなど）は、計算に入りません。3' 末端 = どちらかの 3' 末端の塩基が対合した構造だけの ΔG、全体 = すべての構造の ΔG（どちらも 37 °C、1 M NaCl での値。小さいほど付きやすい）。高い = 3' 末端が -9 以下か、ダイマーの Tm が、評価した Ta（2本で違うときは、低いほう）の 10 °C 下より高い。中程度 = 3' 末端が -5 以下か、全体が -9 以下。低い = どちらでもない（<a href="https://github.com/c2997108/TmAlign/tree/main/primerta#%E3%83%97%E3%83%A9%E3%82%A4%E3%83%9E%E3%83%BC%E3%83%80%E3%82%A4%E3%83%9E%E3%83%BC">目安の決め方</a>）。図は、度合いが 3' 末端の値で決まったときは、3' 末端が対合した構造の中で、そうでないときは、すべての構造の中で、最も安定なもの。</div>
+      <div class="small">ヘアピンの影響は、鋳型との Tm や増幅の遅れには入っていますが、ダイマーの Tm には入っていません（ヘアピンを作るプライマーでは、実際はこれより低くなります）。プライマーダイマーの影響は、鋳型との Tm や増幅の遅れには入っていません。</div>
+      <div id="primerTable" class="scroll tall"></div>
+    </div>
 
     <script src="./web/app.bundle.js"></script>
     <script>
 
       const $ = (id) => document.getElementById(id);
+      const MAX_TEXT = 1e6; // これより大きいゲノムのファイル (バイト) は、入力欄に表示しない
+      const MAX_TABLE = 500; // 画面の表に、一度に出す行数
+      const MAX_TRACKS = 100; // 概要図に描く参照エントリの数
+      const MAX_BARS = 3000; // 概要図に描くヒットの数
+      const MAX_LEGEND = 4; // 概要図の、名前と色の一覧の行数
       let lastRecords = [];
       let lastRows = [];
-      let lastQueries = [];
+      let lastProducts = [];
+      let lastLimit = null; // 産物の長さの上限 (bp)。従来エンジンには無い
+      let bigFasta = null; // 入力欄に表示していない、大きなファイル
+      let running = null; // 計算を中止するためのもの (AbortController)
 
-      function readFileInto(elFile, elText) {
-        elFile.addEventListener('change', async () => {
-          const f = elFile.files?.[0];
-          if (!f) return;
-          const txt = await f.text();
-          elText.value = txt;
-        });
+      async function readText(file) {
+        return window.Primerta ? window.Primerta.readText(file) : file.text();
       }
 
-      readFileInto($("fastaFile"), $("fastaText"));
-      readFileInto($("queryFile"), $("queryText"));
+      function useBigFasta(file) {
+        bigFasta = file;
+        $("fastaNote").textContent = file ? `${file.name} (${(file.size / 1e6).toFixed(1)} MB) を使います。大きいので、上の欄には表示しません` : '';
+      }
+
+      // 同じファイルを選び直したときも読み込むように、開くたびに、前に選んだものを忘れる
+      for (const id of ['queryFile', 'fastaFile']) $(id).addEventListener('click', () => { $(id).value = ''; });
+      $("queryFile").addEventListener('change', async () => {
+        const f = $("queryFile").files?.[0];
+        if (!f) return;
+        try {
+          $("queryText").value = await readText(f);
+        } catch (err) {
+          $("queryFile").value = '';
+          alert(err.message);
+        }
+      });
+      $("fastaFile").addEventListener('change', async () => {
+        const f = $("fastaFile").files?.[0];
+        if (!f) return;
+        try {
+          $("fastaText").value = f.size > MAX_TEXT ? '' : await readText(f);
+          useBigFasta(f.size > MAX_TEXT ? f : null);
+        } catch (err) {
+          $("fastaFile").value = '';
+          alert(err.message);
+        }
+      });
+      $("fastaText").addEventListener('input', () => {
+        if (!bigFasta) return;
+        useBigFasta(null);
+        $("fastaFile").value = '';
+      });
+
+      // ---- 計算エンジンの切り替えと、試薬
+      function showEngine() {
+        const engine = $("engine").value, raw = $("output").hasChildNodes() ? (rawHeader ? 'primerta' : 'legacy') : engine; // RAW 出力の説明は、出ている表を作ったエンジンのもの
+        document.querySelectorAll('[data-engine]').forEach((el) => { el.hidden = el.dataset.engine !== engine; });
+        document.querySelectorAll('[data-raw]').forEach((el) => { el.hidden = el.dataset.raw !== raw; });
+      }
+
+      function usePreset() {
+        const p = window.Primerta.presets[$("buffer").value];
+        const fields = { mono_mM: ['mono', '1価イオン'], mg_mM: ['mgTotal', 'Mg2+'], dntp_mM: ['dntpTotal', 'dNTP'], primer_uM: ['primerUM', 'プライマー'] };
+        for (const key in fields) $(fields[key][0]).value = p[key];
+        const assumed = p.assumed.map((key) => fields[key][1]).join('、');
+        $("bufferNote").textContent = `推奨アニーリング温度の決め方: ${p.vendor_rule.replace(/(\d) C(?![a-zA-Z])/g, '$1 °C')}${assumed ? `。${assumed}の濃度は、メーカーが公開していないため仮定した値です` : ''}`;
+      }
+
+      $("engine").addEventListener('change', showEngine);
+      $("buffer").addEventListener('change', usePreset);
+      document.addEventListener('DOMContentLoaded', () => {
+        showEngine();
+        $("runBtn").disabled = false;
+        setStatus('');
+        if (!window.Primerta) return;
+        for (const [key, p] of Object.entries(window.Primerta.presets)) $("buffer").add(new Option(p.name, key));
+        usePreset();
+      });
 
       // Example buttons populate sample inputs
       $("queryExampleBtn").addEventListener('click', () => {
@@ -125,9 +256,9 @@ CGCTGTTAYCCCTATGGTARCT
 ACGAGAAGACCCYRYGRARCTT
 >V16S-U_R
 TCTHRRANAGGATTGCGCTGTTA
->LCO_F
+>LCO COI F
 GGTCAACAAATCATAAAGATATTGG
->HCO_R
+>HCO COI R
 TAAACTTCAGGGTGACCAAAAAATCA
 `;
         $("queryText").value = sample;
@@ -207,26 +338,58 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
 `;
         $("fastaText").value = sample;
         if ($("fastaFile")) $("fastaFile").value = '';
+        useBigFasta(null);
       });
 
-      $("clearBtn").addEventListener('click', () => {
-        $("output").textContent = '';
-        $("pcrOverview").innerHTML = '';
-        $("overview").innerHTML = '';
-        $("status").textContent = '';
+      function clearResults() {
+        for (const id of ['pcrOverview', 'overview', 'notes', 'primerTable', 'productTable', 'output']) $(id).innerHTML = '';
+        $("primerSection").hidden = $("productSection").hidden = true;
+        showEngine();
+        $("saveHitsBtn").disabled = true;
+        const tooltip = $("tmblast-tooltip");
+        if (tooltip) tooltip.style.display = 'none';
         lastRecords = [];
         lastRows = [];
-        lastQueries = [];
+        lastProducts = [];
+        lastLimit = null;
+      }
+
+      $("clearBtn").addEventListener('click', () => {
+        clearResults();
+        $("status").textContent = '';
+      });
+
+      $("cancelBtn").addEventListener('click', () => {
+        if (running) running.abort();
       });
 
       $("runBtn").addEventListener('click', async () => {
-        const fastaTxt = $("fastaText").value.trim();
         const queryTxt = $("queryText").value.trim();
-        if (!fastaTxt || !queryTxt) {
+        if (!(bigFasta || $("fastaText").value.trim()) || !queryTxt) {
           alert('FASTA とクエリを入力してください');
           return;
         }
+        const started = performance.now();
+        const seconds = () => ((performance.now() - started) / 1000).toFixed(2);
+        try {
+          if (!window.readQueries) throw new Error('ファイル (web/queries.js) を読み込めませんでした。ページを開き直してください');
+          await ($("engine").value === 'primerta' ? runPrimerta(queryTxt, seconds) : runLegacy(queryTxt, seconds));
+        } catch (err) {
+          if (err.name === 'AbortError') {
+            setStatus('中止しました');
+          } else {
+            console.error(err);
+            clearResults();
+            const lost = /^Not(Readable|Found)Error$/.test(err.name);
+            showNotes('エラー', [lost ? 'ファイルを読めませんでした。選んだあとで、書き換えられたか、移動されたようです。もう一度選んでください' : err.message || String(err)]);
+            setStatus('Error');
+          }
+        } finally {
+          setRunState(false);
+        }
+      });
 
+      async function runLegacy(queryTxt, seconds) {
         const k = Number($("k").value);
         const minTm = Number($("minTm").value);
         const minId = Number($("minId").value);
@@ -240,8 +403,10 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
           dNTPs: Number($("dNTPs").value),
         };
 
+        setRunState(true);
+        const fastaTxt = (bigFasta ? (await readText(bigFasta)).replace(/\r\n?/g, '\n') : $("fastaText").value).trim();
         const records = window.TmBLAST.parseFastaOrRaw(fastaTxt, 'genome1');
-        const queries = window.TmBLAST.parseQueries(queryTxt);
+        const { primers, notes } = readQueries(queryTxt), queries = primers.map((p) => [p.id, p.seq.toUpperCase()]), groups = primerGroups(primers);
         if (!records.length) {
           alert('ゲノムFASTAが空、または認識できません (FASTA か ACGTN のみの配列1本)');
           return;
@@ -250,37 +415,236 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
           alert('クエリ（プライマーFASTA）が空、または認識できません');
           return;
         }
-        const started = performance.now();
+        clearResults();
         setRunState(true, 'Preparing search...');
-        $("output").textContent = '';
-        try {
-          const result = await runTmblast(records, queries, k, minTm, minId, maxExp, opts, setStatus);
-          lastRecords = records;
-          lastRows = result.rows;
-          lastQueries = queries;
-          $("output").textContent = result.lines.join('\n');
-          renderOverview();
-          const sec = ((performance.now() - started) / 1000).toFixed(2);
-          const mode = result.fallback ? 'main thread' : `${result.workerCount} worker(s), ${result.jobCount} expanded sequence(s)`;
-          setStatus(`Done in ${sec}s (${mode})`);
-        } catch (err) {
-          console.error(err);
-          const message = err && err.message ? err.message : String(err);
-          $("output").textContent = `Error: ${message}`;
-          setStatus('Error');
-        } finally {
-          setRunState(false);
-        }
-      });
+        const result = await runTmblast(records, queries, k, minTm, minId, maxExp, opts, setStatus);
+        lastRecords = records;
+        lastRows = result.rows;
+        lastProducts = buildPcrProducts(lastRows, groups);
+        showNotes('注意', [...notes, ...withoutPartner(groups)]);
+        showRaw(formatTmblastRow);
+        renderOverview();
+        const mode = result.fallback ? 'main thread' : `${result.workerCount} worker(s), ${result.jobCount} expanded sequence(s)`;
+        setStatus(`Done in ${seconds()}s (${mode})`);
+      }
+
+      /** 入力欄の数。空欄なら empty */
+      function numberIn(id, empty = NaN) {
+        const el = $(id);
+        if (el.validity.badInput || (el.value === '' && Number.isNaN(empty))) throw new Error(`「${document.querySelector(`label[for="${id}"]`).textContent}」に数を入力してください`);
+        return el.value === '' ? empty : Number(el.value);
+      }
+
+      async function runPrimerta(queryTxt, seconds) {
+        const engine = window.Primerta;
+        if (!engine) throw new Error('計算エンジンのファイル (web/primerta.js と web/primerta.data.js) を読み込めませんでした。ページを開き直してください');
+        const { primers: read, notes } = readQueries(queryTxt), primers = engine.readPrimers(read);
+        const query = {
+          primers,
+          groups: primerGroups(primers),
+          source: bigFasta || $("fastaText").value,
+          minTm: numberIn('minTm'),
+          minId: numberIn('minId'),
+          maxProduct: numberIn('maxProduct'),
+          cond: {
+            preset: $("buffer").value, mono: numberIn('mono'), mg: numberIn('mgTotal'), dntp: numberIn('dntpTotal'), primer: numberIn('primerUM'), dmso: numberIn('dmso', 0),
+            ta: numberIn('ta', null), tailed: $("tailed").checked,
+          },
+        };
+        clearResults();
+        running = new AbortController();
+        setRunState(true, '');
+        const long = query.cond.tailed ? [] : primers.filter((p) => p.seq.length > 35).map((p) => p.id);
+        if (long.length) showNotes('注意', [`35 塩基より長いプライマーがあります (${long.slice(0, 5).join('、')}${long.length > 5 ? ' など' : ''})。アダプターなどの尾部が入っているなら、鋳型に合う部分だけを入力して、「5' 側に尾部が付く」を選んでください。尾部や、続いた N が入っていると、計算に長い時間がかかります`]);
+        const result = await engine.search(query, { progress: setStatus, signal: running.signal });
+        lastRecords = result.records.map(({ name, length }) => [name, { length }]);
+        lastRows = result.rows;
+        lastProducts = result.products;
+        lastLimit = query.maxProduct;
+        showNotes('注意', [...notes, ...withoutPartner(query.groups), ...result.notes]);
+        showProducts(result.products);
+        renderOverview();
+        showRaw(engine.hits.line, engine.hits.header);
+        showPrimers(result.primers, query.groups);
+        setStatus(`完了: ${seconds()} 秒、${result.rows.length.toLocaleString()} か所${result.workers ? ` (Worker ${result.workers} 個)` : ''}`);
+      }
+
+      /** 組の名前を書いたのに、相手がいないものへの注意 */
+      function withoutPartner(groups) {
+        return groups.filter((g) => g.named && !g.pairs.length).map((g) => `組「${g.label}」には、${g.F.length ? 'R' : 'F'} のプライマーがありません。産物は調べていません`);
+      }
 
       function setStatus(message) {
         $("status").textContent = message || '';
       }
 
-      function setRunState(running, message) {
-        $("runBtn").disabled = running;
+      function setRunState(on, message) {
+        $("runBtn").disabled = on;
+        $("cancelBtn").hidden = !on || !running;
+        if (!on) running = null;
         if (message !== undefined) setStatus(message);
       }
+
+      // ---- 結果の表示
+      function showNotes(kind, notes) {
+        for (const note of notes) {
+          const li = document.createElement('li');
+          li.textContent = `${kind}: ${note}`;
+          $("notes").appendChild(li);
+        }
+      }
+
+      /** 要素を作る。content = 中に入れる文字や要素 */
+      function make(tag, className, ...content) {
+        const el = document.createElement(tag);
+        el.className = className;
+        el.append(...content);
+        return el;
+      }
+
+      /** 表を作って el に入れる。cells(item) = 1行分のセル。セルは、文字か要素か、[文字か要素, class]。行が多いときは少しずつ出し、続きはボタンで足す */
+      function showTable(el, heads, items, cells) {
+        const table = make('table', 'list'), more = make('button', '');
+        const add = (tag, row) => table.insertRow().append(...row.map((cell) => (Array.isArray(cell) ? make(tag, cell[1], cell[0]) : make(tag, '', cell))));
+        let shown = 0;
+        const next = () => {
+          for (const item of items.slice(shown, shown + MAX_TABLE)) add('td', cells(item));
+          shown += MAX_TABLE;
+          more.hidden = shown >= items.length;
+          more.textContent = `続きを表示 (残り ${(items.length - shown).toLocaleString()} 行)`;
+        };
+        more.type = 'button';
+        more.addEventListener('click', next);
+        add('th', heads);
+        next();
+        el.replaceChildren(table, more);
+      }
+
+      const degree = (t) => [t > 0 ? t.toFixed(1) : '0 未満', 'num'];
+      const number = (x, digits = 0) => [Number.isFinite(x) ? x.toFixed(digits) : '–', 'num'];
+      const range = (x) => `${x.start.toLocaleString()}–${x.end.toLocaleString()}`;
+
+      function showPrimers(primers, groups) {
+        const group = new Map(groups.filter((g) => g.named || g.pairs.length).flatMap((g) => [...g.F.map((k) => [primers[k], `${g.label} (F)`]), ...g.R.map((k) => [primers[k], `${g.label} (R)`])]));
+        const heads = ['プライマー', '組', "配列 (5'→3')", '塩基', 'Tm (°C)', '推奨 Ta (°C)', '遅れ始める温度 (°C)', '評価した Ta (°C)', '部位', '注意'];
+        showTable($("primerTable"), heads, primers, (p) => {
+          const notes = make('div', '', ...p.notes.map((x) => make('div', 'caution', x)));
+          for (const { text, level, shape } of p.dimers) {
+            notes.append(make('div', { high: 'danger', mid: 'caution', low: '' }[level], text));
+            if (shape) notes.append(make('pre', '', shape.join('\n')));
+          }
+          return [
+            p.id, group.get(p) || '', [p.seq, 'seq'], number(p.seq.length), p.hi - p.lo > 0.05 && p.hi > 0 ? [`${degree(p.lo)[0]} – ${degree(p.hi)[0]}`, 'num'] : degree(p.lo),
+            degree(p.standardTa), degree(p.taMax), degree(p.ta), [p.found.toLocaleString(), 'num'], [notes, 'wrap'],
+          ];
+        });
+        $("primerSection").hidden = false;
+      }
+
+      function showProducts(products) {
+        const { LEVEL } = window.Primerta;
+        const heads = ['組', 'F', 'R', '鋳型', '位置', '産物 (bp)', '増幅の見込み', '遅れ (サイクル)', '評価した Ta (°C)', '推奨 Ta (°C)', '遅れ始める温度 (°C)', 'F の Tm (°C)', 'R の Tm (°C)'];
+        showTable($("productTable"), heads, products, (p) => [
+          p.group, p.fHit.qid, p.rHit.qid, p.name, range(p), [p.length.toLocaleString(), 'num'], [LEVEL[p.level], p.level], number(p.delay, 1),
+          degree(p.ta), degree(p.taRec), degree(p.taMax), degree(p.fHit.tm), degree(p.rHit.tm),
+        ]);
+        $("productSection").hidden = !products.length;
+      }
+
+      const reversed = (s) => [...s].reverse().join('');
+      const complement = (s) => s.replace(/[ACGTURYKMBVDH]/g, (c) => 'TGCAAYRMKVBHD'['ACGTURYKMBVDH'.indexOf(c)]);
+      const CODES = { R: 'AG', Y: 'CT', S: 'CG', W: 'AT', K: 'GT', M: 'AC', B: 'CGT', D: 'AGT', H: 'ACT', V: 'ACG', U: 'T' }; // 入りうる塩基
+
+      /**
+       * プライマーと鋳型の整列を、上下に並べた要素。どちらも、プライマーの 5'→3' の向きに読む。
+       * r = 出力の1行。mid = 塩基対を作っている所に | を書いた文字 (従来エンジンの行にはないので、同じ文字の所を | とする)
+       */
+      function alignment(r) {
+        let { qalign: q, dbalign: d, mid } = r;
+        if (q.length !== d.length) {
+          // 従来エンジンでは、鋳型の端で切れた部位の長さがそろわない。最もよく合うように、両側の空きを決める。
+          // 繰り返し配列では、同じくらい合う所がいくつもあるので、はみ出しているはずの側 (side) を優先する
+          const gap = Math.abs(q.length - d.length), short = q.length < d.length ? q : d, long = short === q ? d : q;
+          const fits = Array.from({ length: gap + 1 }, (_, k) => [...short].filter((c, i) => c === long[i + k]).length);
+          const most = Math.max(...fits), side = r.start <= 3 ? gap : 0, k = fits[side] >= most - 2 ? side : fits.indexOf(most);
+          const full = '-'.repeat(k) + short + '-'.repeat(gap - k);
+          [q, d] = short === q ? [full, d] : [q, full];
+        }
+        if (!mid) mid = [...q].map((c, i) => (c === d[i] && c !== '-' ? '|' : ' ')).join('');
+        if (r.strand === '-') [q, d, mid] = [complement(reversed(q)), complement(reversed(d)), reversed(mid)];
+        const bare = q.replace(/-/g, ''), lost = r.exp.length - bare.length;
+        if (lost) {
+          // 従来エンジンは、鋳型の端からはみ出した塩基を、整列に入れないことがある。プライマーの全体が見えるように補う
+          const at5 = r.strand === '+' ? r.start === 1 : r.start > 1, before = at5 && r.exp.endsWith(bare) ? lost : r.exp.indexOf(bare);
+          q = r.exp.slice(0, before) + q + r.exp.slice(before + bare.length);
+          [d, mid] = [['-', d], [' ', mid]].map(([x, s]) => x.repeat(before) + s + x.repeat(lost - before));
+        }
+        const kinds = [...q].map((c, i) => (mid[i] === '|' ? '' : c === '-' || d[i] === '-' ? 'gap' : !'ACGT'.includes(d[i]) && (CODES[d[i]] || c).includes(c) ? 'unknown' : c === d[i] ? (r.level ? 'loose' : 'unknown') : 'mismatch')); // N など、CODES にないものは、何でもありうる。従来エンジンで、同じ塩基なのに合わないことになるのは、鋳型の U だけ
+        const letters = (s) => {
+          const line = make('span', 'letters');
+          for (let i = 0, j; i < s.length; i = j) {
+            for (j = i + 1; j < s.length && kinds[j] === kinds[i];) j++;
+            line.append(kinds[i] ? make('span', kinds[i], s.slice(i, j)) : s.slice(i, j));
+          }
+          return line;
+        };
+        const [from, to] = r.strand === '-' ? [r.end, r.start] : [r.start, r.end], label = (x) => make('span', 'label', x);
+        return make('div', 'align', label("プライマー 5'"), letters(q), label("3'"), label(''), make('span', 'letters', mid), label(''), label(`鋳型 ${from.toLocaleString()}`), letters(d), label(to.toLocaleString()));
+      }
+
+      // RAW 出力の表の列 [見出し, TSV での列の名前, 行 -> セル]。評価する温度が決まらないプライマーでは、known が false になる
+      const HIT_COLUMNS = [
+        ['プライマー', 'query_id', (r) => r.qid],
+        ['鋳型', 'contig', (r) => r.name],
+        ['位置', 'start, end', range],
+        ['鎖', 'strand', (r) => r.strand],
+        ['アライメント', 'query_align, db_align', alignment],
+        ['Tm (°C)', 'Tm', (r) => (r.level ? [`${degree(r.tm)[0]}${r.tm > 0 ? ` ± ${r.tmSd.toFixed(1)}` : ''}`, 'num'] : number(r.tm, 1))],
+        ['一致率 (%)', 'identity', (r) => number(r.ident, 1)],
+      ];
+      const known = (get) => (r) => (r.known ? get(r) : number(NaN));
+      const DETAIL_COLUMNS = [
+        ['増幅の見込み', 'level', known((r) => [window.Primerta.LEVEL[r.level], r.level])],
+        ['遅れ (サイクル)', 'delay_cycles', known((r) => number(r.delay, 1))],
+        ["うち 3' 末端の分", 'delay_3end', known((r) => number(r.delayExt, 1))],
+        ['評価した Ta (°C)', 'Ta', known((r) => degree(r.ta))],
+        ['推奨 Ta (°C)', 'Ta_rec', (r) => degree(r.taRec)],
+        ['遅れ始める温度 (°C)', 'Ta_max', (r) => degree(r.taMax)],
+        ['完全に合うときの Tm (°C)', 'Tm_perfect', (r) => degree(r.tmPerfect)],
+        ['その差 (°C)', 'dTm', (r) => (r.tm > 0 ? [`${number(r.tm - r.tmPerfect, 1)[0]} ± ${r.dtmSd.toFixed(1)}`, 'num'] : number(NaN))],
+        ['ミスマッチ', 'mismatch', (r) => number(r.mismatch)],
+        ['ギャップ', 'gap', (r) => number(r.gap)],
+        ["最も 3' 側の欠陥の位置", 'defect_from_3end', (r) => (r.from3 ? number(r.from3) : ['なし', 'num'])],
+        ['結合している割合', 'bound', known((r) => [r.bound >= 0.001 ? r.bound.toFixed(3) : r.bound.toExponential(1), 'num'])],
+        ['ΔG (kcal/mol)', 'dG_Ta', known((r) => number(r.dG, 1))],
+        ['鋳型の折りたたみ (kcal/mol)', 'site_fold', known((r) => number(r.siteFold, 1))],
+        ['鋳型の不明な塩基', 'ambiguous', (r) => number(r.ambiguous)],
+        ['鋳型の外に出た塩基', 'missing', (r) => number(r.missing)],
+      ];
+
+      let rawLine = null;
+      let rawHeader = null;
+      /** RAW 出力の表。line = 行 -> 保存する TSV の行、header = その見出し (従来エンジンにはない) */
+      function showRaw(line, header) {
+        [rawLine, rawHeader] = [line, header];
+        const columns = header ? [...HIT_COLUMNS, ...DETAIL_COLUMNS] : HIT_COLUMNS;
+        if (lastRows.length) showTable($("output"), columns.map(([name, tsv]) => make('div', '', name, ...(header ? [make('div', 'small', tsv)] : []))), lastRows, (r) => columns.map((c) => c[2](r)));
+        else $("output").replaceChildren(make('div', 'small note', '見つかった部位はありません'));
+        $("saveHitsBtn").disabled = !lastRows.length;
+        showEngine();
+      }
+
+      function save(name, header, lines) {
+        const text = [...(header ? [header] : []), ...lines, ''].join('\n');
+        const bom = /[^\x00-\x7f]/.test(text) ? '\ufeff' : ''; // 日本語が入っていれば、Excel で文字化けしないようにする
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([bom, text], { type: 'text/tab-separated-values' }));
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      }
+      $("saveHitsBtn").addEventListener('click', () => save('tmblast.tsv', rawHeader, lastRows.map(rawLine)));
+      $("saveProductsBtn").addEventListener('click', () => save('tmblast_products.tsv', window.Primerta.products.header, lastProducts.map(window.Primerta.products.line)));
 
       function renderOverview() {
         if (!lastRecords.length) {
@@ -288,8 +652,65 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
           $("overview").innerHTML = '';
           return;
         }
-        drawPcrOverview(lastRecords, buildPcrProducts(lastRows, lastQueries));
+        drawPcrOverview(lastRecords, lastProducts);
         drawOverview(lastRecords, lastRows);
+      }
+
+      /** 図に描くものを、参照エントリごとに分ける -> [{name, length, items}]。多すぎるときは一部だけにして、その説明を el に入れる */
+      function tracks(el, records, items, onlyUsed) {
+        const all = records.map(([name, seq]) => ({ name, length: seq.length, items: [] }));
+        const byName = new Map();
+        all.forEach((t) => {
+          if (byName.has(t.name)) byName.get(t.name).push(t);
+          else byName.set(t.name, [t]);
+        });
+        const drawn = items.length > MAX_BARS ? [...items].sort((a, b) => (b.tm ?? b.minTm) - (a.tm ?? a.minTm)).slice(0, MAX_BARS) : items;
+        const of = (x) => (x.rec === undefined ? byName.get(x.name) : [all[x.rec]]);
+        for (const x of drawn) of(x).forEach((t) => t.items.push(x));
+        const used = all.filter((t) => t.items.length), hit = new Set(items.flatMap(of)).size; // hit = 描かないものも含めて、該当する数
+        const shown = onlyUsed || all.length > MAX_TRACKS ? used.slice(0, MAX_TRACKS) : all;
+        const notes = [];
+        if (drawn.length < items.length) notes.push(`${items.length.toLocaleString()} 件のうち、Tm の高い ${MAX_BARS.toLocaleString()} 件だけを描いています`);
+        if (shown.length < hit) notes.push(`該当する参照エントリ ${hit.toLocaleString()} 本のうち、${shown.length.toLocaleString()} 本だけを描いています`);
+        else if (!onlyUsed && shown.length < all.length) notes.push(`ヒットのない参照エントリ ${(all.length - shown.length).toLocaleString()} 本は省いています`);
+        if (notes.length) {
+          const note = document.createElement('div');
+          note.className = 'small note';
+          note.textContent = notes.join('。');
+          el.appendChild(note);
+        }
+        return shown;
+      }
+
+      /** 図の上に、名前と色の一覧を描く。幅に収まらなければ折り返し、MAX_LEGEND 行で打ち切る -> 折り返して増えた高さ */
+      function drawLegend(svg, names, colorOf, left, width) {
+        const add = (tag, attributes, text = '') => {
+          const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+          for (const key in attributes) el.setAttribute(key, attributes[key]);
+          el.textContent = text;
+          svg.appendChild(el);
+        };
+        let x = left, y = 6;
+        for (const [k, name] of names.entries()) {
+          const size = 36 + [...name].reduce((m, c) => m + (c > '\u024f' ? 12 : 7), 0);
+          if (x > left && x + size > width) [x, y] = [left, y + 16];
+          if (y >= 6 + 16 * MAX_LEGEND) {
+            add('text', { x, y: y + 9, 'font-size': 12 }, `ほか ${(names.length - k).toLocaleString()} 件`);
+            break;
+          }
+          add('rect', { x, y, width: 14, height: 10, fill: colorOf(name) });
+          add('text', { x: x + 18, y: y + 9, 'font-size': 12 }, name);
+          x += size;
+        }
+        return y - 6;
+      }
+
+      /** 図の説明を、マウスの近くに置く。画面からはみ出さないようにする */
+      function placeTooltip(el, ev) {
+        el.style.left = el.style.top = '0';
+        const { clientWidth: width, clientHeight: height } = document.documentElement, w = el.offsetWidth, h = el.offsetHeight;
+        el.style.left = `${Math.max(0, Math.min(ev.clientX + 14, width - w - 4))}px`;
+        el.style.top = `${ev.clientY + 14 + h <= height ? ev.clientY + 14 : Math.max(0, ev.clientY - 14 - h)}px`;
       }
 
       function getHardwareThreadLimit() {
@@ -316,8 +737,7 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
           }
         }
         const rows = postProcessRows(rawRows, queries);
-        const lines = rows.map(formatTmblastRow);
-        return { lines, rows, workerCount: 0, jobCount: jobs.length, fallback: true };
+        return { rows, workerCount: 0, jobCount: jobs.length, fallback: true };
       }
 
       async function runTmblast(records, queries, k, minTm, minId, maxExp, opts, onProgress) {
@@ -416,7 +836,7 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
           if (a.end !== b.end) return a.end - b.end;
           if (a.strand !== b.strand) return a.strand.localeCompare(b.strand);
           return a._rowIndex - b._rowIndex;
-        }).map(({ _jobId, _queryIndex, _expansionIndex, _rowIndex, ...row }) => row);
+        }).map(({ _jobId, _queryIndex, _expansionIndex, _rowIndex, ...row }) => ({ ...row, q: _queryIndex }));
       }
 
       function runTmblastWorkers(records, queries, k, minTm, minId, maxExp, opts, onProgress) {
@@ -451,8 +871,7 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
               rawRows.push(...result.rows);
             }
             const rows = postProcessRows(rawRows, queries);
-            const lines = rows.map(formatTmblastRow);
-            resolve({ lines, rows, workerCount, jobCount: jobs.length, fallback: false });
+            resolve({ rows, workerCount, jobCount: jobs.length, fallback: false });
           };
           const assignNext = (worker) => {
             if (settled) return;
@@ -522,48 +941,27 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
         });
       }
 
-      function primerPairInfo(qid) {
-        const id = String(qid || '').trim();
-        if (!id) return null;
-        const role = id.slice(-1).toUpperCase();
-        if (role !== 'F' && role !== 'R') return null;
-        const key = id.slice(0, -1);
-        const label = key.replace(/[-_\s]+$/, '') || key;
-        return { key, label, role };
-      }
-
       function bestHitForEachPrimer(rows) {
         const best = new Map();
         for (const row of rows) {
-          const current = best.get(row.qid);
+          const current = best.get(row.q);
           if (
             !current ||
             row.tm > current.tm ||
             (row.tm === current.tm && row.ident > current.ident)
           ) {
-            best.set(row.qid, row);
+            best.set(row.q, row);
           }
         }
         return best;
       }
 
-      function buildPcrProducts(rows, queries) {
-        const pairs = new Map();
-        for (const [qid] of queries) {
-          const info = primerPairInfo(qid);
-          if (!info) continue;
-          if (!pairs.has(info.key)) {
-            pairs.set(info.key, { key: info.key, label: info.label, F: null, R: null });
-          }
-          pairs.get(info.key)[info.role] = qid;
-        }
-
-        const bestByQid = bestHitForEachPrimer(rows);
+      function buildPcrProducts(rows, groups) {
+        const best = bestHitForEachPrimer(rows);
         const products = [];
-        for (const pair of pairs.values()) {
-          if (!pair.F || !pair.R) continue;
-          const fHit = bestByQid.get(pair.F);
-          const rHit = bestByQid.get(pair.R);
+        for (const pair of groups.flatMap((g) => g.pairs)) {
+          const fHit = best.get(pair.F);
+          const rHit = best.get(pair.R);
           if (!fHit || !rHit || fHit.name !== rHit.name) continue;
 
           const leftHit = fHit.start <= rHit.start ? fHit : rHit;
@@ -574,7 +972,6 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
           const end = Math.max(fHit.end, rHit.end);
           products.push({
             pairId: pair.label,
-            pairKey: pair.key,
             name: fHit.name,
             start,
             end,
@@ -601,7 +998,7 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
         if (!products.length) {
           const empty = document.createElement('div');
           empty.className = 'small note';
-          empty.textContent = '内向きに向かい合うPCR産物はありません';
+          empty.textContent = `${lastLimit ? `長さ ${lastLimit.toLocaleString()} bp 以内で、` : ''}内向きに向かい合うPCR産物はありません（F と R の組の決まり方は、クエリの入力欄の下に書いてあります）`;
           container.appendChild(empty);
           return;
         }
@@ -615,55 +1012,49 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
         const pad = 10;
         const chartX = labelW;
         const chartW = width - pad - 20 - chartX;
-        const pairIds = Array.from(new Set(products.map(p => p.pairId)));
+        const productRecords = tracks(container, records, products, true);
+        const pairIds = [...new Set(productRecords.flatMap((t) => t.items.map((p) => p.pairId)))];
         const colorForPair = (pairId) => {
           const i = pairIds.indexOf(pairId);
           const hue = (i * 83 + 150) % 360;
           return `hsl(${hue},65%,38%)`;
         };
 
-        const productRecords = records.filter(([name]) => products.some(p => p.name === name));
-        const recInfo = productRecords.map(([name, seq]) => {
-          const recProducts = products.filter(p => p.name === name)
-                                      .sort((a,b)=> a.start - b.start || a.end - b.end);
+        const pen = document.createElement('canvas').getContext('2d');
+        pen.font = `11px ${getComputedStyle(container).fontFamily}`;
+        /** 産物に添える名前。長すぎるものは、組の名前を途中までにする */
+        const nameOf = (p) => {
+          const tail = ` ${p.length} bp${p.level ? ` (${Primerta.LEVEL[p.level]})` : ''}`, room = chartW + 20 - pen.measureText(tail).width;
+          let name = p.pairId;
+          for (let w; name.length > 2 && (w = pen.measureText(name).width) > room;) name = `${name.slice(0, Math.min(name.length - 2, (name.length * room) / w - 1))}…`;
+          return name + tail;
+        };
+        /** 長さ L の鋳型の図で、産物とその名前が占める範囲 -> [左, 右, 名前の左端]。名前は、右端からはみ出さないように、左へずらす */
+        const extent = (p, L) => {
+          const x = ((p.start - 1) / L) * chartW, w = ((p.end - p.start + 1) / L) * chartW, size = pen.measureText(nameOf(p)).width;
+          const at = Math.max(0, Math.min(x + Math.max(4, w / 2 - 36), chartW + 20 - size));
+          return [Math.min(x, at), Math.max(x + w, at + size), at];
+        };
+        const recInfo = productRecords.map(({ name, length, items }) => {
+          const recProducts = items.sort((a,b)=> a.start - b.start || a.end - b.end);
           const lanes = [];
           for (const p of recProducts) {
+            const [left, right] = extent(p, length);
             let lane = 0;
-            while (lane < lanes.length && p.start <= lanes[lane]) lane++;
-            if (lane === lanes.length) lanes.push(0);
-            lanes[lane] = p.end;
+            while (lane < lanes.length && left <= lanes[lane] + 4) lane++;
+            lanes[lane] = right;
             p._lane = lane;
           }
           const laneCount = Math.max(1, lanes.length);
           const trackH = baseTrackH + 8 + laneCount * (laneH + laneGap);
-          return { name, len: seq.length, laneCount, trackH };
+          return { name, len: length, laneCount, trackH };
         });
-        const totalHeight = recInfo.reduce((acc, r) => acc + r.trackH + rowGap, pad + 44) + pad;
-
         const svgNS = 'http://www.w3.org/2000/svg';
         const svg = document.createElementNS(svgNS, 'svg');
+        const legendH = drawLegend(svg, pairIds, colorForPair, labelW, width);
+        const totalHeight = recInfo.reduce((acc, r) => acc + r.trackH + rowGap, pad + 44 + legendH) + pad;
         svg.setAttribute('width', String(width));
         svg.setAttribute('height', String(totalHeight));
-
-        let lx = labelW, ly = 6;
-        for (const pairId of pairIds) {
-          const g = document.createElementNS(svgNS, 'g');
-          const rect = document.createElementNS(svgNS, 'rect');
-          rect.setAttribute('x', String(lx));
-          rect.setAttribute('y', String(ly));
-          rect.setAttribute('width', '14');
-          rect.setAttribute('height', '10');
-          rect.setAttribute('fill', colorForPair(pairId));
-          const text = document.createElementNS(svgNS, 'text');
-          text.setAttribute('x', String(lx + 18));
-          text.setAttribute('y', String(ly + 9));
-          text.setAttribute('font-size', '12');
-          text.textContent = pairId;
-          g.appendChild(rect);
-          g.appendChild(text);
-          svg.appendChild(g);
-          lx += 18 + (pairId.length * 7) + 18;
-        }
 
         const gChart = document.createElementNS(svgNS, 'g');
         gChart.setAttribute('transform', `translate(${chartX},0)`);
@@ -673,9 +1064,9 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
         gChart.appendChild(gAxis);
         svg.appendChild(gChart);
 
-        let yCursor = pad + 28;
+        let yCursor = pad + 28 + legendH;
         const recAxes = [];
-        productRecords.forEach(([name, seq], idx) => {
+        productRecords.forEach(({ name, length: L, items: recProducts }, idx) => {
           const info = recInfo[idx];
           const y = yCursor;
           yCursor += info.trackH + rowGap;
@@ -684,10 +1075,9 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
           label.setAttribute('x', '4');
           label.setAttribute('y', String(y + info.trackH - 2));
           label.setAttribute('font-size', '12');
-          label.textContent = `${name}  (len=${seq.length})`;
+          label.textContent = `${name}  (len=${L})`;
           svg.appendChild(label);
 
-          const L = seq.length;
           const scale = (pos1based) => ((pos1based - 1) / Math.max(1, L)) * chartW;
           const basePix = chartW / Math.max(1, L);
           const base = document.createElementNS(svgNS, 'rect');
@@ -700,7 +1090,6 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
           gScene.appendChild(base);
           recAxes.push({ y, L });
 
-          const recProducts = products.filter(p => p.name === name);
           for (const p of recProducts) {
             const color = colorForPair(p.pairId);
             const lane = p._lane || 0;
@@ -726,11 +1115,11 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
             drawPrimerArrow(p.rHit, p, color, yProd, basePix);
 
             const text = document.createElementNS(svgNS, 'text');
-            text.setAttribute('x', String(x + Math.max(4, w / 2 - 36)));
+            text.setAttribute('x', String(extent(p, L)[2]));
             text.setAttribute('y', String(yProd + 5));
             text.setAttribute('font-size', '11');
             text.setAttribute('fill', '#111');
-            text.textContent = `${p.pairId} ${p.length} bp`;
+            text.textContent = nameOf(p);
             gScene.appendChild(text);
           }
 
@@ -829,14 +1218,13 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
           tooltipEl.innerHTML = `<div><b>${escapeHtml(p.pairId)}</b> ${p.length} bp</div>
 <div>${escapeHtml(p.name)}: ${p.start}-${p.end}</div>
 <div>F: <b>${escapeHtml(p.fHit.qid)}</b> ${p.fHit.start}-${p.fHit.end} (${p.fHit.strand}), Tm ${p.fHit.tm.toFixed(2)}°C</div>
-<div>R: <b>${escapeHtml(p.rHit.qid)}</b> ${p.rHit.start}-${p.rHit.end} (${p.rHit.strand}), Tm ${p.rHit.tm.toFixed(2)}°C</div>`;
+<div>R: <b>${escapeHtml(p.rHit.qid)}</b> ${p.rHit.start}-${p.rHit.end} (${p.rHit.strand}), Tm ${p.rHit.tm.toFixed(2)}°C</div>${p.level ? `
+<div>推奨 Ta ${Primerta.degrees(p.taRec)}、遅れ始める温度 ${Primerta.degrees(p.taMax)}</div>
+<div>${Primerta.degrees(p.ta)} での増幅の遅れ ${p.delay.toFixed(1)} サイクル（見込み: <span class="${p.level}">${Primerta.LEVEL[p.level]}</span>）</div>` : ''}`;
           tooltipEl.style.display = 'block';
           moveTooltip(ev);
         }
-        function moveTooltip(ev) {
-          tooltipEl.style.left = (ev.clientX + 14) + 'px';
-          tooltipEl.style.top = (ev.clientY + 14) + 'px';
-        }
+        function moveTooltip(ev) { placeTooltip(tooltipEl, ev); }
         function hideTooltip() { tooltipEl.style.display = 'none'; }
         function escapeHtml(s){ return String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
 
@@ -895,9 +1283,9 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
         const svgNS = 'http://www.w3.org/2000/svg';
         const svg = document.createElementNS(svgNS, 'svg');
         // Compute per-record lanes to avoid overlap
-        const recInfo = records.map(([name, seq]) => {
-          const hits = rows.filter(r => r.name === name)
-                           .sort((a,b)=> a.start - b.start || a.end - b.end);
+        const shown = tracks(container, records, rows, false);
+        const recInfo = shown.map(({ name, length, items: hits }) => {
+          hits.sort((a,b)=> a.start - b.start || a.end - b.end);
           const lanes = []; // array of last end per lane
           for (const h of hits) {
             let lane = 0;
@@ -908,33 +1296,12 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
           }
           const laneCount = Math.max(1, lanes.length);
           const trackH = baseTrackH + (laneCount > 0 ? 2 + laneCount * (laneH + laneGap) : 0);
-          return { name, len: seq.length, laneCount, trackH };
+          return { name, len: length, laneCount, trackH };
         });
-        const totalHeight = recInfo.reduce((acc, r) => acc + r.trackH + rowGap, pad + 40) + pad;
-        const height = totalHeight;
+        const legendH = drawLegend(svg, uniqQ, colorForQ, labelW, width);
+        const totalHeight = recInfo.reduce((acc, r) => acc + r.trackH + rowGap, pad + 40 + legendH) + pad;
         svg.setAttribute('width', String(width));
-        svg.setAttribute('height', String(height));
-
-        // Legend
-        let lx = labelW, ly = 6;
-        for (const qid of uniqQ) {
-          const g = document.createElementNS(svgNS, 'g');
-          const rect = document.createElementNS(svgNS, 'rect');
-          rect.setAttribute('x', String(lx));
-          rect.setAttribute('y', String(ly));
-          rect.setAttribute('width', '14');
-          rect.setAttribute('height', '10');
-          rect.setAttribute('fill', colorForQ(qid));
-          rect.setAttribute('opacity', '0.9');
-          const text = document.createElementNS(svgNS, 'text');
-          text.setAttribute('x', String(lx + 18));
-          text.setAttribute('y', String(ly + 9));
-          text.setAttribute('font-size', '12');
-          text.textContent = qid;
-          g.appendChild(rect); g.appendChild(text);
-          svg.appendChild(g);
-          lx += 18 + (qid.length * 7) + 18;
-        }
+        svg.setAttribute('height', String(totalHeight));
 
         // Chart group for zoom/pan
         const chartX = labelW;
@@ -947,9 +1314,9 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
         gChart.appendChild(gAxis);
         svg.appendChild(gChart);
 
-        let yCursor = pad + 24;
+        let yCursor = pad + 24 + legendH;
         const recAxes = []; // store axis info per record for dynamic ticks
-        records.forEach(([name, seq], idx) => {
+        shown.forEach(({ name, length: L, items: hits }, idx) => {
           const info = recInfo[idx];
           const y = yCursor;
           yCursor += info.trackH + rowGap;
@@ -959,11 +1326,10 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
           label.setAttribute('x', '4');
           label.setAttribute('y', String(y + info.trackH - 2));
           label.setAttribute('font-size', '12');
-          label.textContent = `${name}  (len=${seq.length})`;
+          label.textContent = `${name}  (len=${L})`;
           g.appendChild(label);
 
           // Baseline
-          const L = seq.length;
           const scale = (pos1based) => ((pos1based - 1) / Math.max(1, L)) * chartW;
           const basePix = chartW / Math.max(1, L);
           const base = document.createElementNS(svgNS, 'rect');
@@ -979,7 +1345,6 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
           recAxes.push({ y, L });
 
           // Hits (bar + end triangle to show strand; lanes avoid overlap)
-          const hits = rows.filter(r => r.name === name);
           for (const h of hits) {
             const lane = h._lane || 0;
             const x = scale(h.start);
@@ -1085,19 +1450,15 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
           document.body.appendChild(tooltipEl);
         }
         function showTooltip(h, ev) {
-          tooltipEl.innerHTML = `<div><b>${h.qid}</b> (${h.strand}) — Tm ${h.tm.toFixed(2)}°C, ident ${h.ident.toFixed(1)}%</div>
-<div>${h.name}: ${h.start}–${h.end}</div>
-<div><span class="small">q:</span> <code>${escapeHtml(h.qalign)}</code></div>
-<div><span class="small">d:</span> <code>${escapeHtml(h.dbalign)}</code></div>`;
+          tooltipEl.innerHTML = h.level ? `<div><b>${escapeHtml(h.qid)}</b> (${h.strand}) — Tm ${h.tm.toFixed(1)} ± ${h.tmSd.toFixed(1)}°C（完全に合う鋳型では ${h.tmPerfect.toFixed(1)}°C）, ident ${h.ident.toFixed(1)}%</div>
+<div>${escapeHtml(h.name)}: ${h.start}–${h.end}</div>
+<div>推奨 Ta ${Primerta.degrees(h.taRec)}、遅れ始める温度 ${Primerta.degrees(h.taMax)}${h.known ? `、${Primerta.degrees(h.ta)} での遅れ ${h.delay.toFixed(1)} サイクル（見込み: <span class="${h.level}">${Primerta.LEVEL[h.level]}</span>）` : ''}</div>` : `<div><b>${escapeHtml(h.qid)}</b> (${h.strand}) — Tm ${h.tm.toFixed(2)}°C, ident ${h.ident.toFixed(1)}%</div>
+<div>${escapeHtml(h.name)}: ${h.start}–${h.end}</div>`;
+          tooltipEl.append(alignment(h));
           tooltipEl.style.display = 'block';
           moveTooltip(ev);
         }
-        function moveTooltip(ev) {
-          const x = ev.clientX + 14;
-          const y = ev.clientY + 14;
-          tooltipEl.style.left = x + 'px';
-          tooltipEl.style.top = y + 'px';
-        }
+        function moveTooltip(ev) { placeTooltip(tooltipEl, ev); }
         function hideTooltip() { tooltipEl.style.display = 'none'; }
         function escapeHtml(s){ return String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
 
@@ -1138,4 +1499,4 @@ ACATCCCTACTAATCTCAGCCCTCGGGCTAGGCACTGCCCTCACCTTCTCCAGTTCACAC
       }
     </script>
   </body>
-  </html>
+</html>

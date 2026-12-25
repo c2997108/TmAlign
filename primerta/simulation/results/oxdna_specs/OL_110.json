@@ -1,0 +1,9 @@
+{
+ "name": "OL_110",
+ "primer": "CGACGTGCTGAATGTGCTG",
+ "bottom": "GCTGCACGCATTACACGAC",
+ "pairs": null,
+ "T": 58.0,
+ "salt": 1.0,
+ "note": "2 adjacent mismatches T.C G.A"
+}

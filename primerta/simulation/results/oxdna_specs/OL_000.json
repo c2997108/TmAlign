@@ -1,0 +1,9 @@
+{
+ "name": "OL_000",
+ "primer": "CGACGTGCTGAATGTGCTG",
+ "bottom": "GCTGCACGACTTACACGAC",
+ "pairs": null,
+ "T": 70.0,
+ "salt": 1.0,
+ "note": "perfect"
+}

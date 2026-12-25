@@ -1,0 +1,292 @@
+{
+ "about": "市販PCR試薬の1倍組成 (2026-12 調べ)。mono_mM = K+ + Na+ + NH4+ + Tris/2。assumed に並べた項目はメーカーが公開していない値で、仮定したもの (1価イオンは 50 mM。実際は 10〜220 mM 程度のどこか)。推奨アニーリング温度は、次のどれかで決める。ta_fixed_C = メーカーが示す1つの温度。ta_count_rule = 2(A+T)+4(G+C)-5 が above を超えれば high、以下なら low。ta_offset_C = メーカーの推奨温度 - このプログラムの Tm (ランダムなプライマー1500本での平均)。どれもなければ Taq での実測による値 (pcr_rules.json の taq_offset_C)。ta_limit_C = 上限。proofreading = 校正活性 (3'->5' エキソヌクレアーゼ) のある酵素か、それを混ぜた製品。",
+ "presets": {
+  "takara_taq": {
+   "name": "TaKaRa Taq (10x PCR Buffer, Mg2+ plus)",
+   "mono_mM": 55.0,
+   "mg_mM": 1.5,
+   "dntp_mM": 0.8,
+   "primer_uM": 0.2,
+   "assumed": [],
+   "proofreading": false,
+   "vendor_rule": "Tm - 9.4 C (Taq での実測の平均)。製品説明書には 55 C の例だけ",
+   "source": "https://www.takarabio.com/documents/User%20Manual/R001B/R001B_DS.v1808Da.pdf"
+  },
+  "neb_taq_standard": {
+   "name": "NEB Taq with Standard Taq Reaction Buffer",
+   "mono_mM": 55.0,
+   "mg_mM": 1.5,
+   "dntp_mM": 0.8,
+   "primer_uM": 0.2,
+   "assumed": [],
+   "proofreading": false,
+   "ta_offset_C": -9.6,
+   "ta_limit_C": 68,
+   "vendor_rule": "NEB: 低い方の Tm (NEB の定義) - 5 C、上限 68 C",
+   "source": "https://www.neb.com/en/-/media/catalog/certificates-of-analysis/b/9/b9014s_v2_10166371.pdf"
+  },
+  "neb_onetaq_standard": {
+   "name": "NEB OneTaq, Standard Reaction Buffer (Taq と校正酵素の混合)",
+   "mono_mM": 54.0,
+   "mg_mM": 1.8,
+   "dntp_mM": 0.8,
+   "primer_uM": 0.2,
+   "assumed": [],
+   "proofreading": true,
+   "ta_offset_C": -10.5,
+   "ta_limit_C": 68,
+   "vendor_rule": "NEB: 低い方の Tm (NEB の定義) - 5 C、上限 68 C",
+   "source": "https://www.neb.com/en/-/media/catalog/certificates-of-analysis/m/0/m0486l_v3_10287956.pdf"
+  },
+  "takara_ex_taq": {
+   "name": "TaKaRa Ex Taq (10x Ex Taq Buffer, 20 mM Mg2+ plus)",
+   "mono_mM": 50.0,
+   "mg_mM": 2.0,
+   "dntp_mM": 0.8,
+   "primer_uM": 0.2,
+   "assumed": [
+    "mono_mM"
+   ],
+   "proofreading": true,
+   "vendor_rule": "Tm - 9.4 C (Taq での実測の平均)。製品説明書には 55 C の例 (または 68 C の2ステップ)",
+   "source": "https://www.takarabio.com/documents/User%20Manual/RR001Q/RR001Q_DS.v1406Da.pdf"
+  },
+  "takara_ex_taq_hs": {
+   "name": "TaKaRa Ex Taq HS",
+   "mono_mM": 50.0,
+   "mg_mM": 2.0,
+   "dntp_mM": 0.8,
+   "primer_uM": 0.2,
+   "assumed": [
+    "mono_mM"
+   ],
+   "proofreading": true,
+   "vendor_rule": "Tm - 9.4 C (Taq での実測の平均)。製品説明書には 55 C の例 (または 68 C の2ステップ)",
+   "source": "https://www.takarabio.com/documents/User%20Manual/RR006A/RR006A_DS.pdf"
+  },
+  "takara_primestar_gxl": {
+   "name": "TaKaRa PrimeSTAR GXL",
+   "mono_mM": 50.0,
+   "mg_mM": 1.0,
+   "dntp_mM": 0.8,
+   "primer_uM": 0.2,
+   "assumed": [
+    "mono_mM"
+   ],
+   "proofreading": true,
+   "ta_count_rule": {
+    "above": 55,
+    "high": 60,
+    "low": 55
+   },
+   "vendor_rule": "Tm = 2(A+T)+4(G+C)-5 が 55 C を超えれば 60 C、以下なら 55 C",
+   "source": "https://takara.co.kr/file/manual/pdf/R050A_e.v1906Da.pdf"
+  },
+  "takara_tks_gflex": {
+   "name": "TaKaRa Tks Gflex",
+   "mono_mM": 50.0,
+   "mg_mM": 1.0,
+   "dntp_mM": 0.8,
+   "primer_uM": 0.2,
+   "assumed": [
+    "mono_mM"
+   ],
+   "proofreading": true,
+   "ta_count_rule": {
+    "above": 55,
+    "high": 60,
+    "low": 55
+   },
+   "vendor_rule": "Tm = 2(A+T)+4(G+C)-5 が 55 C を超えれば 60 C、以下なら 55 C",
+   "source": "https://catalog.takara-bio.co.jp/PDFS/r060a_j.pdf"
+  },
+  "takara_mightyamp_v2": {
+   "name": "TaKaRa MightyAmp Ver.2",
+   "mono_mM": 50.0,
+   "mg_mM": 2.0,
+   "dntp_mM": 1.6,
+   "primer_uM": 0.3,
+   "assumed": [
+    "mono_mM"
+   ],
+   "proofreading": false,
+   "ta_fixed_C": 60,
+   "vendor_rule": "60 C。増えなければ 2 C ずつ下げる",
+   "source": "https://catalog.takara-bio.co.jp/PDFS/r071a_j.pdf"
+  },
+  "takara_mightyamp_v3": {
+   "name": "TaKaRa MightyAmp Ver.3",
+   "mono_mM": 50.0,
+   "mg_mM": 2.0,
+   "dntp_mM": 1.2,
+   "primer_uM": 0.3,
+   "assumed": [
+    "mono_mM"
+   ],
+   "proofreading": false,
+   "ta_fixed_C": 60,
+   "vendor_rule": "60 C。増えなければ 2 C ずつ下げる",
+   "source": "https://takara.co.kr/file/manual/pdf/R076A_e.v1805Da.pdf"
+  },
+  "takara_multiplex_v1": {
+   "name": "TaKaRa Multiplex PCR Assay Kit",
+   "mono_mM": 50.0,
+   "mg_mM": 2.0,
+   "dntp_mM": 0.8,
+   "primer_uM": 0.2,
+   "assumed": [
+    "mono_mM",
+    "dntp_mM"
+   ],
+   "proofreading": false,
+   "ta_fixed_C": 57,
+   "vendor_rule": "57〜60 C を 1 C 刻みで検討",
+   "source": "https://catalog.takara-bio.co.jp/PDFS/rr060a_j.pdf"
+  },
+  "takara_multiplex_v2": {
+   "name": "TaKaRa Multiplex PCR Assay Kit Ver.2",
+   "mono_mM": 50.0,
+   "mg_mM": 2.0,
+   "dntp_mM": 0.8,
+   "primer_uM": 0.2,
+   "assumed": [
+    "mono_mM",
+    "dntp_mM"
+   ],
+   "proofreading": false,
+   "ta_fixed_C": 57,
+   "vendor_rule": "57〜60 C",
+   "source": "https://takara.co.kr/file/manual/pdf/RR062A.e.v1510Da.pdf"
+  },
+  "toyobo_kod_fx_neo": {
+   "name": "TOYOBO KOD FX Neo",
+   "mono_mM": 50.0,
+   "mg_mM": 2.0,
+   "dntp_mM": 1.6,
+   "primer_uM": 0.3,
+   "assumed": [
+    "mono_mM"
+   ],
+   "proofreading": true,
+   "ta_offset_C": -5.1,
+   "ta_limit_C": 68,
+   "vendor_rule": "Tm (東洋紡の定義) が 68 C 以上なら2ステップ、未満なら Tm。増えなければ Tm-5〜-10",
+   "source": "https://lifescience.toyobo.co.jp/detail/detail.php?product_detail_id=165"
+  },
+  "toyobo_kod_one": {
+   "name": "TOYOBO KOD One PCR Master Mix",
+   "mono_mM": 50.0,
+   "mg_mM": 2.0,
+   "dntp_mM": 0.8,
+   "primer_uM": 0.3,
+   "assumed": [
+    "mono_mM",
+    "mg_mM",
+    "dntp_mM"
+   ],
+   "proofreading": true,
+   "ta_offset_C": -12.2,
+   "ta_limit_C": 68,
+   "vendor_rule": "Tm (東洋紡の定義) - 5 C、上限 68 C。増えなければ Tm-7〜-10",
+   "source": "https://lifescience.toyobo.co.jp/user_data/pdf/products/manual/KMM-101_201.pdf"
+  },
+  "toyobo_kod_plus_neo": {
+   "name": "TOYOBO KOD -Plus- Neo",
+   "mono_mM": 50.0,
+   "mg_mM": 1.5,
+   "dntp_mM": 0.8,
+   "primer_uM": 0.3,
+   "assumed": [
+    "mono_mM"
+   ],
+   "proofreading": true,
+   "ta_offset_C": -5.9,
+   "ta_limit_C": 68,
+   "vendor_rule": "Tm (東洋紡の定義) が 63 C を超えれば2ステップ、以下なら Tm。増えなければ Tm-5〜-10",
+   "source": "https://www.toyobo-global.com/sites/default/static_root/products/lifescience/support/manual/KOD-401.pdf"
+  },
+  "kapa_hifi_hs_readymix": {
+   "name": "KAPA HiFi HotStart ReadyMix",
+   "mono_mM": 50.0,
+   "mg_mM": 2.5,
+   "dntp_mM": 1.2,
+   "primer_uM": 0.3,
+   "assumed": [
+    "mono_mM"
+   ],
+   "proofreading": true,
+   "ta_fixed_C": 65,
+   "vendor_rule": "60〜72 C の勾配で決める。できなければ 65 C から",
+   "source": "https://www.n-genetics.com/files/co/Documents/manual/kapa_12663.pdf"
+  },
+  "neb_q5": {
+   "name": "NEB Q5 High-Fidelity (Q5 Reaction Buffer / 2x Master Mix)",
+   "mono_mM": 50.0,
+   "mg_mM": 2.0,
+   "dntp_mM": 0.8,
+   "primer_uM": 0.5,
+   "assumed": [
+    "mono_mM"
+   ],
+   "proofreading": true,
+   "ta_offset_C": 2.3,
+   "vendor_rule": "NEB: 低い方の Tm (NEB の定義) + 1 C",
+   "source": "https://tmapi.neb.com/"
+  },
+  "neb_phusion_hf": {
+   "name": "NEB Phusion High-Fidelity (HF or GC buffer)",
+   "mono_mM": 50.0,
+   "mg_mM": 1.5,
+   "dntp_mM": 0.8,
+   "primer_uM": 0.5,
+   "assumed": [
+    "mono_mM"
+   ],
+   "proofreading": true,
+   "ta_offset_C": 1.0,
+   "vendor_rule": "NEB: 0.93 x 低い方の Tm + 7.5",
+   "source": "https://tmapi.neb.com/"
+  },
+  "thermo_phusion_hs2": {
+   "name": "Thermo Scientific Phusion Hot Start II (HF or GC buffer)",
+   "mono_mM": 50.0,
+   "mg_mM": 1.5,
+   "dntp_mM": 0.8,
+   "primer_uM": 0.5,
+   "assumed": [
+    "mono_mM"
+   ],
+   "proofreading": true,
+   "ta_offset_C": 1.0,
+   "vendor_rule": "Thermo の計算サイトを使う。ここでは、組成が同じ NEB Phusion の規則で代用",
+   "source": "https://assets.thermofisher.com/TFS-Assets/LSG/manuals/MAN0012401_Phusion_HotStartII_DNAPolymerase_500U_UG.pdf"
+  },
+  "promega_gotaq_green_mm": {
+   "name": "Promega GoTaq Green Master Mix",
+   "mono_mM": 50.0,
+   "mg_mM": 1.5,
+   "dntp_mM": 0.8,
+   "primer_uM": 0.5,
+   "assumed": [
+    "mono_mM"
+   ],
+   "proofreading": false,
+   "vendor_rule": "Tm - 9.4 C (Taq での実測の平均)。製品説明書は、計算した Tm より約 5 C 低い温度から 1 C ずつ上げる方法",
+   "source": "https://www.promega.com/-/media/files/resources/protocols/product-information-sheets/g/gotaq-green-master-mix-protocol.pdf"
+  },
+  "platinum_superfi2": {
+   "name": "Invitrogen Platinum SuperFi II",
+   "mono_mM": 50.0,
+   "mg_mM": 1.75,
+   "dntp_mM": 0.8,
+   "primer_uM": 0.5,
+   "assumed": [
+    "mono_mM"
+   ],
+   "proofreading": true,
+   "ta_fixed_C": 60,
+   "vendor_rule": "60 C",
+   "source": "https://assets.thermofisher.com/TFS-Assets/LSG/manuals/MAN0018859_Platinum_SuperFi_II_DNA_Pol_UG.pdf"
+  }
+ }
+}

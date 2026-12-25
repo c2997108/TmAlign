@@ -1,0 +1,8 @@
+﻿name,sequence_5to3,modification,use
+16Sar_TxR,CGCCTGTTTATCAAAAACAT,"5'-Texas Red, HPLC精製",蛍光融解
+16Sbr_TxR,CCGGTCTGAACTCAGATCACGT,"5'-Texas Red, HPLC精製",蛍光融解
+tail_BHQ1,TGGTCCGTTGTGTGCTGTGACGTGTGCAAC,"3'-BHQ-1, HPLC精製",蛍光融解 (すべての鋳型に共通)
+16Sar,CGCCTGTTTATCAAAAACAT,なし,温度勾配 qPCR
+16Sbr,CCGGTCTGAACTCAGATCACGT,なし,温度勾配 qPCR
+common_R,ACCGCAGCCAGTGTCTCTCCTC,なし,温度勾配 qPCR の逆向きプライマー (すべての鋳型に共通)
+tail,TGGTCCGTTGTGTGCTGTGACGTGTGCAAC,なし,common_R と組にして、鋳型の量を測る (すべての鋳型に共通)
